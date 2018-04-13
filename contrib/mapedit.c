@@ -92,20 +92,20 @@ GtkWidget *grid_window;		/* main window for displaying map --
 void init_blocks ();
 
 /* initialises global "grid" -- doesn't touch anything X related */
-void init_grid (char *filename);
+void init_grid (const char *filename);
 
 /* used at beginning and in load button func to actually set "grid" */
-void load_file (char *filename);
+void load_file (const char *filename);
 
 /* used to report failure to load/save file */
-void message_box (char *title, char *message);
+void message_box (const char *title, const char *message);
 
 /* ATM only frees "grid.data" */
 void freestuff ();
 
 /* creates a box with pixmap & label -- for toolbox display */
 GtkWidget *create_pixmap_with_label (GtkWidget * parent, GdkPixmap * pixmap,
-				     char *text);
+				     const char *text);
 /* handler function when new tool is clicked */
 void change_tool (GtkWidget * widget, gpointer data);
 
@@ -128,10 +128,10 @@ void update_grid (GtkFixed * fixed, int x, int y);
 GtkWidget *create_toolbox_box (GtkWidget * parent, GtkSignalFunc func);
 
 /* creates box with load, save... */
-GtkWidget *create_command_box (char *filename);
+GtkWidget *create_command_box (const char *filename);
 
 /* creates window for both of above widgets */
-GtkWidget *create_toolbox_window (char *filename);
+GtkWidget *create_toolbox_window (const char *filename);
 
 /* creates map display window */
 GtkWidget *create_grid_window ();
@@ -151,7 +151,7 @@ void recreate_grid_window ();
 int
 main (int argc, char **argv)
 {
-  char *filename;
+  const char *filename;
   FILE *fp;			/* for checking filename given */
 
   GtkWidget *toolbox;		/* main window -- currently unused but
@@ -226,7 +226,7 @@ init_blocks ()
 /* either loads file or creates blank map -- called at beginning */
 
 void
-init_grid (char *filename)
+init_grid (const char *filename)
 {
   int i;			/* counter */
 
@@ -262,7 +262,7 @@ change_tool (GtkWidget * widget, gpointer data)
 /* This creates a pixmap and a label from data -- returns hbox with contents */
 
 GtkWidget *
-create_pixmap_with_label (GtkWidget * parent, GdkPixmap * pixmap, char *text)
+create_pixmap_with_label (GtkWidget * parent, GdkPixmap * pixmap, const char *text)
 {
   GtkWidget *pixmapwid, *box, *label;	/* All variables -- easier
                                            than doubling up */
@@ -331,7 +331,7 @@ save_button (GtkWidget * widget, GtkEntry * textbox)
 
   int i, j;			/* counters -- width & height */
   FILE *fp;
-  char *filename;		/* obtained from "textbox" */
+  const char *filename;		/* obtained from "textbox" */
 
   if (!grid_window)		/* Don't save if they've closed the window */
     {
@@ -366,7 +366,7 @@ save_button (GtkWidget * widget, GtkEntry * textbox)
    than width -- it won't like it */
 
 void
-load_file (char *filename)
+load_file (const char *filename)
 {
   FILE *fp;
   int length;			/* length of file */
@@ -440,7 +440,7 @@ load_file (char *filename)
 void
 load_button (GtkWidget * widget, GtkEntry * textbox)
 {
-  char *filename;
+  const char *filename;
 
   filename = gtk_entry_get_text (textbox);
   load_file (filename);
@@ -492,7 +492,7 @@ recreate_grid_window ()
 /* create box of functions -- very tedious */
 
 GtkWidget *
-create_command_box (char *filename)
+create_command_box (const char *filename)
 {
   char str[255];		/* to set text boxes based on
                                    width/height -- I know it's
@@ -602,7 +602,7 @@ create_command_box (char *filename)
    WINDOW)*/
 
 GtkWidget *
-create_toolbox_window (char *filename)
+create_toolbox_window (const char *filename)
 {
   GtkWidget *window;		/* main window */
 
@@ -815,7 +815,7 @@ freestuff ()
 /* Doesn't look very nice but is functional (message box and code) */
 
 void
-message_box (char *title, char *text)
+message_box (const char *title, const char *text)
 {
   GtkWidget *label, *window, *button, *box;
 
