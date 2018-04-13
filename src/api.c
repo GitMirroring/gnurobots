@@ -156,16 +156,26 @@ api_init (void)
   typedef SCM (*c99_fakeout_guile)(const char *, int, int, int, SCM(*)());
   c99_fakeout_guile define_gsubr = (c99_fakeout_guile) scm_c_define_gsubr;
   define_gsubr ("robot-turn", 1, 0, 0, api_robot_turn);
+  define_gsubr ("robot_turn", 1, 0, 0, api_robot_turn);
   define_gsubr ("robot-move", 1, 0, 0, api_robot_move);
+  define_gsubr ("robot_move", 1, 0, 0, api_robot_move);
   define_gsubr ("robot-smell", 1, 0, 0, api_robot_smell);
+  define_gsubr ("robot_smell", 1, 0, 0, api_robot_smell);
   define_gsubr ("robot-feel", 1, 0, 0, api_robot_feel);
+  define_gsubr ("robot_feel", 1, 0, 0, api_robot_feel);
   define_gsubr ("robot-look", 1, 0, 0, api_robot_look);
+  define_gsubr ("robot_look", 1, 0, 0, api_robot_look);
   define_gsubr ("robot-grab", 0, 0, 0, api_robot_grab);
+  define_gsubr ("robot_grab", 0, 0, 0, api_robot_grab);
   define_gsubr ("robot-zap", 0, 0, 0, api_robot_zap);
+  define_gsubr ("robot_zap", 0, 0, 0, api_robot_zap);
 
   define_gsubr ("robot-get-shields", 0, 0, 0, api_robot_get_shields);
+  define_gsubr ("robot_get_shields", 0, 0, 0, api_robot_get_shields);
   define_gsubr ("robot-get-energy", 0, 0, 0, api_robot_get_energy);
+  define_gsubr ("robot_get_energy", 0, 0, 0, api_robot_get_energy);
   define_gsubr ("robot-get-score", 0, 0, 0, api_robot_get_score);
+  define_gsubr ("robot_get_score", 0, 0, 0, api_robot_get_score);
 
   define_gsubr ("stop", 0, 0, 0, api_robot_stop);
   define_gsubr ("quit", 0, 0, 0, api_robot_stop);
