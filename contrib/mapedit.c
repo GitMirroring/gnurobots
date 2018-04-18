@@ -113,13 +113,13 @@ void change_tool (GtkWidget * widget, gpointer data);
 /* Grid update hanlders */
 
 /* (mouse) button pressed in map window -- start draw */
-void button_press (GtkFixed * fixed, GdkEventButton * event, gpointer data);
+void button_press (GtkWindow *eventbox, GdkEventButton * event, GtkFixed * fixed);
 
 /* mouse moved in map window -- checks "dragging" */
-void mouse_move (GtkFixed * fixed, GdkEventMotion * event, gpointer data);
+void mouse_move (GtkWindow * eventbox, GdkEventMotion * event, GtkFixed * fixed);
 
 /* stop drawing */
-void button_release (GtkFixed * fixed, GdkEventButton * event, gpointer data);
+void button_release (GtkWindow * eventbox, GdkEventButton * event, GtkFixed * fixed);
 
 /* sets "grid" and individual pixmap on map window */
 void update_grid (GtkFixed * fixed, int x, int y);
@@ -402,25 +402,27 @@ load_file (const char *filename)
 
   first = 1;			/* first line */
 
-  while ((c = fgetc (fp)) != EOF)
-    {
+  c = 0;
+  while (c != EOF)
+    {(c = fgetc (fp)) ;
       /* This is executed more frequently than strictly necessary
          (ideally only on \n as well as normal) -- but this ensures
          things work */
-
       data[ctr] = WALL;		/* Sensible default (used in xrobots
                                    as default) */
 
       /* find correct block */
 
-      for (i = 0; i < nblocks; i++)
+      for (i = 0; i < nblocks; i++) {
 	if (c == blocks[i].save_char)
 	  {
 	    data[ctr++] = i;
 	    break;
 	  }
-
+	}
       if (c == '\n' && first)	/* end of first line -- now know width */
+	/* FIXME: this doesn't work if when invalid block-chars appear
+	          after (and only after) the first line! */
 	{
 	  first = 0;		/* not first any more */
 	  grid.width = ctr;
@@ -622,7 +624,7 @@ create_toolbox_window (const char *filename)
 
   /* create and display two panes of display */
 
-  toolbox = create_toolbox_box (window, change_tool);
+  toolbox = create_toolbox_box (window, GTK_SIGNAL_FUNC(change_tool));
   gtk_widget_show (toolbox);
   command_box = create_command_box (filename);
   gtk_widget_show (command_box);
@@ -688,7 +690,7 @@ update_grid (GtkFixed * fixed, int x, int y)
 /* handler for drawing -- set dragging true */
 
 void
-button_press (GtkFixed * fixed, GdkEventButton * event, gpointer data)
+button_press (GtkWindow *eventbox, GdkEventButton * event, GtkFixed * fixed)
 {
   int i, j;			/* positions */
 
@@ -697,7 +699,7 @@ button_press (GtkFixed * fixed, GdkEventButton * event, gpointer data)
   i = (int) (event->x / IMGSIZE);
   j = (int) (event->y / IMGSIZE);
 
-  update_grid (fixed, i, j);	/* set current square so user doesn't
+  update_grid (GTK_FIXED(fixed), i, j);	/* set current square so user doesn't
                                    have to move mouse */
 }
 
@@ -707,20 +709,20 @@ button_press (GtkFixed * fixed, GdkEventButton * event, gpointer data)
    is moving in the map window */
 
 void
-mouse_move (GtkFixed * fixed, GdkEventMotion * event, gpointer data)
+mouse_move (GtkWindow *eventbox, GdkEventMotion * event, GtkFixed * fixed)
 {
   int i, j;
 
   i = (int) (event->x / IMGSIZE);
   j = (int) (event->y / IMGSIZE);
   if (dragging)
-    update_grid (fixed, i, j);
+    update_grid (GTK_FIXED(fixed), i, j);
 }
 
 /* stop drawing */
 
 void
-button_release (GtkFixed * fixed, GdkEventButton * event, gpointer data)
+button_release (GtkWindow * eventbox, GdkEventButton * event, GtkFixed * fixed)
 {
   dragging = 0;
 }
@@ -779,26 +781,24 @@ create_grid_window ()
 
   /* enable events needed... */
 
-  gtk_widget_set_events (fixed,
-			 GDK_BUTTON_PRESS_MASK | GDK_POINTER_MOTION_MASK |
-			 GDK_BUTTON_RELEASE_MASK);
-
   /* ... and take control */
-
-  gtk_signal_connect (GTK_OBJECT (fixed), "button_press_event",
-		      GTK_SIGNAL_FUNC (button_press), NULL);
-
-  gtk_signal_connect (GTK_OBJECT (fixed), "motion_notify_event",
-		      GTK_SIGNAL_FUNC (mouse_move), NULL);
-
-  gtk_signal_connect (GTK_OBJECT (fixed), "button_release_event",
-		      GTK_SIGNAL_FUNC (button_release), NULL);
-
-  gtk_widget_show (fixed);
 
   gtk_container_add (GTK_CONTAINER (window), fixed);	/* window only contains pictures */
 
-  gtk_widget_show (window);
+  gtk_widget_set_events (window,
+			 GDK_BUTTON_PRESS_MASK | GDK_POINTER_MOTION_MASK |
+			 GDK_BUTTON_RELEASE_MASK);
+
+  gtk_widget_show_all (window);
+
+  gtk_signal_connect (GTK_OBJECT (window), "button_press_event",
+		      GTK_SIGNAL_FUNC (button_press), fixed);
+
+  gtk_signal_connect (GTK_OBJECT (window), "motion_notify_event",
+		      GTK_SIGNAL_FUNC (mouse_move), fixed);
+
+  gtk_signal_connect (GTK_OBJECT (window), "button_release_event",
+		      GTK_SIGNAL_FUNC (button_release), fixed);
 
   return window;		/* give the window back to
                                    create_toolbox_window */
@@ -819,7 +819,7 @@ message_box (const char *title, const char *text)
 {
   GtkWidget *label, *window, *button, *box;
 
-  window = gtk_window_new (GTK_WINDOW_DIALOG);	/* make window */
+  window = gtk_window_new (GTK_WINDOW_TOPLEVEL);	/* make window */
 
   gtk_window_set_title (GTK_WINDOW (window), title);
 
