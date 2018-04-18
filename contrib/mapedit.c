@@ -64,7 +64,7 @@ GridType grid;			/* The internal grid representation */
 
 /* Now define known blocks -- leave xpm_data & pixmap for later init */
 
-BlockType blocks[] = { {SPACE, "Empty Space", '.', NULL, NULL},
+BlockType blocks[] = { {SPACE, "Empty Space", ' ', NULL, NULL},
 {FOOD, "Food", '+', NULL, NULL},
 {WALL, "Wall", '#', NULL, NULL},
 {BADDIE, "Baddie", '@', NULL, NULL},
