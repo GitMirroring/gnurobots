@@ -15,5 +15,10 @@
 ## You should have received a copy of the GNU General Public License
 ## along with GNU Robots.  If not, see <http://www.gnu.org/licenses/>.
 
-EXTRA_DIST =\
- mapedit.c
+noinst_PROGRAMS = mapedit
+
+mapedit_SOURCES = mapedit.c
+
+mapedit_CPPFLAGS = $(GTK2_CFLAGS)
+
+mapedit_LDADD = $(GTK2_LIBS)
