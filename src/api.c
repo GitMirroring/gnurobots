@@ -21,10 +21,13 @@
 #include <stdlib.h>             /* for abs, free */
 
 #include <glib.h>
+#include <glib/gprintf.h>
 #include <libguile.h>           /* GNU Guile high */
 
+#include "config.h"
+#include "configs.h"
 #include "api.h"                /* GNU Robots API */
-#include "main.h"               /* for exit_nicely */
+/* #include "main.h"               /\* for exit_nicely *\/ */
 #include "grobot.h"
 
 extern GRobot *robot;
@@ -141,7 +144,81 @@ api_robot_get_score (void)
   return (scm_from_long (score));
 }
 
-void
+/************************************************************************
+ * SCM catch_handler (void *data, SCM tag, SCM throw_args);             *
+ *                                                                      *
+ * Responsible for handling errors                                      *
+ ************************************************************************/
+static SCM catch_handler(void *data, SCM tag, SCM throw_args)
+{
+
+  gchar *message = NULL;
+
+  if (scm_ilength (throw_args) > 1
+      && SCM_NFALSEP (scm_string_p (SCM_CADR (throw_args))))
+  {
+		message = scm_to_locale_string (scm_simple_format (SCM_BOOL_F,
+		                                                   SCM_CADR (throw_args),
+		                                                   SCM_CADDR (throw_args)));
+  }
+
+  else if (SCM_NFALSEP (scm_symbol_p (tag)))
+  {
+		message = scm_to_locale_string (scm_symbol_to_string (tag));
+  }
+
+/*
+  user_interface_update_status (ui, message, -1, -1, -1);
+*/
+	if (message) {
+		g_printf("Invalid Instruction: %s\n", message);
+		free (message);
+	} else {
+		g_printf("Couldn't get error message\n");
+	}
+
+	return SCM_BOOL_F;
+}
+
+static void
+api_repl_init(void)
+{
+  scm_internal_catch(SCM_BOOL_T,
+		     (scm_t_catch_body) scm_c_use_module,
+		     "ice-9 readline",
+		     catch_handler, NULL);
+  scm_internal_catch(SCM_BOOL_T,
+		     (scm_t_catch_body) scm_c_eval_string,
+		     "(activate-readline)",
+		     catch_handler, NULL);
+  scm_internal_catch(SCM_BOOL_T,
+		     (scm_t_catch_body) scm_c_use_module,
+		     "system repl repl",
+		     catch_handler, NULL);
+  scm_internal_catch(SCM_BOOL_T,
+		     (scm_t_catch_body) scm_c_eval_string,
+		     "(start-repl)",
+		     catch_handler, NULL);
+}
+
+static void
+api_load_robot_program(gchar *robot_program)
+{
+  if (strlen(robot_program) != 0)
+    {
+      /* execute a Scheme file */
+      g_printf("Robot program: %s\n", robot_program);
+      scm_c_primitive_load(robot_program);
+    }
+  else
+    {
+      g_printf
+	("Robot program not specified. Entering interactive mode..\n");
+      api_repl_init();
+    }
+}
+
+static void
 api_init (void)
 {
   /* define some new builtins (hooks) so that they are available in
@@ -169,4 +246,39 @@ api_init (void)
 
   define_gsubr ("stop", 0, 0, 0, api_robot_stop);
   define_gsubr ("quit", 0, 0, 0, api_robot_stop);
+}
+
+/************************************************************************
+ * void main_prog(void *closure, gint argc, gchar *argv[])              *
+ *                                                                      *
+ * The main program code that is executed after Guile starts up. Pass   *
+ * the Scheme program as argv[1] and the map file as argv[2]. The       *
+ * program name is still argv[0].                                       *
+ ************************************************************************/
+static void api_main_prog(void *closure, gint argc, gchar *argv[])
+{
+	api_init();
+
+	gchar *robot_program = argv[2];
+	api_load_robot_program(robot_program);
+}
+
+gpointer
+api_callback_scm(gpointer data)
+{
+	/* Start Guile environment.  Does not exit */
+	char **main_argv = data;
+
+	g_printf("%s\n", PKGINFO);
+	g_printf("%s\n", COPYRIGHT);
+	g_printf("GNU Robots comes with ABSOLUTELY NO WARRANTY\n");
+	g_printf
+		("This is free software, and you are welcome to redistribute it\n");
+	g_printf
+		("under certain conditions; see the file `COPYING' for details.\n");
+	g_printf("Loading Guile ... Please wait\n\n");
+
+	scm_boot_guile(3, main_argv, api_main_prog, NULL);
+
+	return NULL; /* never gets here, but keeps compiler happy */
 }

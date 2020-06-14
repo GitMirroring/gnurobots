@@ -20,23 +20,6 @@
 #ifndef _API_H
 #define _API_H
 
-#include <glib.h>
-#include <libguile.h>           /* GNU Guile high */
-
-void		api_init			(void);
-
-/* Functions */
-SCM		api_robot_turn 			(SCM s_n);
-SCM 		api_robot_move 			(SCM s_n);
-SCM 		api_robot_smell 		(SCM s_th);
-SCM 		api_robot_feel 			(SCM s_th);
-SCM 		api_robot_look 			(SCM s_th);
-SCM 		api_robot_grab 			(void);
-SCM 		api_robot_zap 			(void);
-SCM 		api_robot_stop 			(void);
-
-SCM 		api_robot_get_shields 		(void);
-SCM 		api_robot_get_energy 		(void);
-SCM 		api_robot_get_score 		(void);
+gpointer        api_callback_scm                (gpointer data);
 
 #endif /* _API_H */

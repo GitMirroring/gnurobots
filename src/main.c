@@ -25,8 +25,6 @@
 #include <glib.h>
 #include <glib/gprintf.h>
 
-#include <libguile.h>
-
 #include <getopt.h>			/* for GNU getopt_long */
 
 #include "grobot.h"			/* the robot structure, and robot manipulation
@@ -51,11 +49,32 @@ UIWindow *ui;
 UIArena *arena;
 Map *map = NULL;
 
-gpointer callback_scm(gpointer data);
 void gui_init();
 void gui_main();
-SCM catch_handler(void *data, SCM tag, SCM throw_args);
 gint is_file_readable(const gchar * filename);
+
+static void map_init(gchar *map_file)
+{
+	g_printf("Map file: %s\n", map_file);
+
+	map = map_new_from_file(map_file, DEFAULT_MAP_ROWS,
+		DEFAULT_MAP_COLUMNS);
+
+	if (map == NULL)
+	{
+		exit (1);
+	}
+
+	/* ensure the robot is placed properly */
+	MAP_SET_OBJECT(map, G_ROBOT_POSITION_Y(robot),
+		G_ROBOT_POSITION_X(robot), ROBOT);
+
+	/* Now initialize the rest of the Robot properties */
+	g_object_set(G_OBJECT(robot),
+		"user-interface", G_OBJECT(arena), "map", G_OBJECT(map), NULL);
+
+	g_signal_connect(G_OBJECT(robot), "death", G_CALLBACK(death), NULL);
+}
 
 /************************************************************************
  * gint main(gint argc, gchar *argv[])                                  *
@@ -257,104 +276,20 @@ gint main(gint argc, gchar *argv[])
 
 	gui_init();
 
-	g_thread_unref(g_thread_new(NULL, callback_scm, main_argv));
+	map_init(maps_path);
+
+	g_thread_unref(g_thread_new(NULL, api_callback_scm, main_argv));
 
 	gui_main();
 
 	return 0;				/* never gets here, but keeps compiler happy */
 }
 
-gpointer callback_scm(gpointer data)
-{
-	/* Start Guile environment.  Does not exit */
-	char **main_argv = data;
-
-	g_printf("%s\n", PKGINFO);
-	g_printf("%s\n", COPYRIGHT);
-	g_printf("GNU Robots comes with ABSOLUTELY NO WARRANTY\n");
-	g_printf
-		("This is free software, and you are welcome to redistribute it\n");
-	g_printf
-		("under certain conditions; see the file `COPYING' for details.\n");
-	g_printf("Loading Guile ... Please wait\n\n");
-
-	scm_boot_guile(3, main_argv, main_prog, NULL);
-
-	return NULL; /* never gets here, but keeps compiler happy */
-}
-
-/************************************************************************
- * void main_prog(void *closure, gint argc, gchar *argv[])              *
- *                                                                      *
- * The main program code that is executed after Guile starts up. Pass   *
- * the Scheme program as argv[1] and the map file as argv[2]. The       *
- * program name is still argv[0].                                       *
- ************************************************************************/
-void main_prog(void *closure, gint argc, gchar *argv[])
-{
-	gchar *map_file = argv[1];
-	gchar *robot_program = argv[2];
-
-	api_init();
-
-	g_printf("Map file: %s\n", map_file);
-
-	map = map_new_from_file(map_file, DEFAULT_MAP_ROWS,
-		DEFAULT_MAP_COLUMNS);
-
-	if (map == NULL)
-	{
-		exit (1);
-	}
-
-	/* ensure the robot is placed properly */
-	MAP_SET_OBJECT(map, G_ROBOT_POSITION_Y(robot),
-		G_ROBOT_POSITION_X(robot), ROBOT);
-
-	/* Now initialize the rest of the Robot properties */
-	g_object_set(G_OBJECT(robot),
-		"user-interface", G_OBJECT(arena), "map", G_OBJECT(map), NULL);
-
-	g_signal_connect(G_OBJECT(robot), "death", G_CALLBACK(death), NULL);
-
-	if (strlen(robot_program) != 0)
-	{
-		/* execute a Scheme file */
-		g_printf("Robot program: %s\n", robot_program);
-		scm_c_primitive_load(robot_program);
-	}
-	else
-	{
-		g_printf
-			("Robot program not specified. Entering interactive mode..\n");
-
-		scm_internal_catch(SCM_BOOL_T,
-		                   (scm_t_catch_body) scm_c_use_module,
-		                   "ice-9 readline",
-		                   catch_handler, NULL);
-		scm_internal_catch(SCM_BOOL_T,
-		                   (scm_t_catch_body) scm_c_eval_string,
-		                   "(activate-readline)",
-		                   catch_handler, NULL);
-		scm_internal_catch(SCM_BOOL_T,
-		                   (scm_t_catch_body) scm_c_use_module,
-		                   "system repl repl",
-		                   catch_handler, NULL);
-		scm_internal_catch(SCM_BOOL_T,
-		                   (scm_t_catch_body) scm_c_eval_string,
-		                   "(start-repl)",
-		                   catch_handler, NULL);
-	}
-
-	/* done */
-	exit_nicely();
-}
-
 void gui_init()
 {
 	g_printf("Loading GTK Interface ... Please wait\n\n");
 
-	gdk_threads_init();
+       	gdk_threads_init();
 	gdk_threads_enter();
 	gtk_init(0, NULL);
 
@@ -365,7 +300,7 @@ void gui_init()
 
 void gui_main()
 {
-	gdk_threads_enter();
+        gdk_threads_enter();
 	ui_window_postinit(ui, &map); /* waits for guile to load map... */
 
 	/* draw the map */
@@ -374,43 +309,7 @@ void gui_main()
 	                       robot->energy, robot->score, robot->shields);
 
 	gtk_main();
-	gdk_threads_leave();
-}
-
-/************************************************************************
- * SCM catch_handler (void *data, SCM tag, SCM throw_args);             *
- *                                                                      *
- * Responsible for handling errors                                      *
- ************************************************************************/
-SCM catch_handler(void *data, SCM tag, SCM throw_args)
-{
-
-  gchar *message = NULL;
-
-  if (scm_ilength (throw_args) > 1
-      && SCM_NFALSEP (scm_string_p (SCM_CADR (throw_args))))
-  {
-		message = scm_to_locale_string (scm_simple_format (SCM_BOOL_F,
-		                                                   SCM_CADR (throw_args),
-		                                                   SCM_CADDR (throw_args)));
-  }
-
-  else if (SCM_NFALSEP (scm_symbol_p (tag)))
-  {
-		message = scm_to_locale_string (scm_symbol_to_string (tag));
-  }
-
-/*
-  user_interface_update_status (ui, message, -1, -1, -1);
-*/
-	if (message) {
-		g_printf("Invalid Instruction: %s\n", message);
-		free (message);
-	} else {
-		g_printf("Couldn't get error message\n");
-	}
-
-	return SCM_BOOL_F;
+        gdk_threads_leave();
 }
 
 void death(GRobot *robot)
@@ -456,7 +355,7 @@ void exit_nicely()
 		g_printf("** Robot ran out of energy.\n");
 	}
 
-	g_thread_exit(0);
+       	g_thread_exit(0);
 }
 
 /************************************************************************
