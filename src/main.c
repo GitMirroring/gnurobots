@@ -40,7 +40,6 @@
 
 /* Globals (share with api.c) */
 GRobot *robot = NULL;		/* The current robot */
-UIWindow *ui;
 UIArena *arena;
 Map *map = NULL;
 
@@ -130,33 +129,6 @@ static gboolean try_file_paths(gchar *given_file, gchar *path1, gchar *path2)
     return(TRUE);
   else
     return(FALSE);
-}
-
-static void gui_init()
-{
-	g_printf("Loading GTK Interface ... Please wait\n\n");
-
-       	gdk_threads_init();
-	gdk_threads_enter();
-	gtk_init(0, NULL);
-
-	ui = UI_WINDOW(ui_window_new());
-	arena = UI_ARENA(ui->priv->arena);
-	gdk_threads_leave();
-}
-
-void gui_main()
-{
-        gdk_threads_enter();
-	ui_window_postinit(ui, &map); /* waits for guile to load map... */
-
-	/* draw the map */
-	ui_arena_draw(arena);
-	ui_arena_update_status(arena, "Welcome to GNU Robots", NULL,
-	                       robot->energy, robot->score, robot->shields);
-
-	gtk_main();
-        gdk_threads_leave();
 }
 
 /************************************************************************
@@ -329,17 +301,18 @@ int main(int argc, char **argv)
 
 	g_assert(robot != NULL);
 
-	gui_init();
-
+	g_printf("Loading GTK Interface ... Please wait\n\n");
+	ui_gui_init();
+	arena = ui_window_get_arena();
+	
 	map_init(main_argv[1]);
 
 	g_thread_unref(g_thread_new(NULL, api_callback_scm, main_argv));
 
-	gui_main();
+	ui_gui_main(map, robot);
 
 	return 0;				/* never gets here, but keeps compiler happy */
 }
-
 
 void death(GRobot *robot)
 {

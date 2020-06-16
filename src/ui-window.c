@@ -17,28 +17,18 @@
  */
 
 #include "ui-window.h"
-#include "ui-window-private.h"
-
 #include "ui-cmdwin.h"
 #include "ui-arena.h"
 
 #include "main.h"
+#include "grobot.h"
 #include "map.h"
-#include "configs.h"
 
 #include <gtk/gtkmain.h>
 
-#define UI_WINDOW_GET_PRIVATE(obj) \
-    G_TYPE_INSTANCE_GET_PRIVATE(obj, UI_TYPE_WINDOW, UIWindowPrivate)
-
-G_DEFINE_TYPE(UIWindow, ui_window, GTK_TYPE_WINDOW)
-
-static void on_ui_window_destroy(GtkWidget *widget, gpointer data);
-
-GtkWidget *ui_window_new()
-{
-	return GTK_WIDGET(g_object_new(UI_TYPE_WINDOW, NULL));
-}
+static GtkWidget *mainwin;
+static GtkWidget *cmdwin;
+static GtkWidget *arena;
 
 static void on_ui_window_destroy(GtkWidget *widget, gpointer data)
 {
@@ -47,24 +37,25 @@ static void on_ui_window_destroy(GtkWidget *widget, gpointer data)
 	exit_nicely();
 }
 
-static void ui_window_init(UIWindow *window)
+static void ui_window_init()
 {
-	window->priv = UI_WINDOW_GET_PRIVATE(window);
+  mainwin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+  g_signal_connect(G_OBJECT(mainwin), "destroy",
+		   G_CALLBACK(on_ui_window_destroy), NULL);
 
-	g_signal_connect(G_OBJECT(window), "destroy",
-		G_CALLBACK(on_ui_window_destroy), NULL);
+  gtk_window_set_title(GTK_WINDOW(mainwin), "GNU Robots");
+  gtk_window_set_resizable(GTK_WINDOW(mainwin), FALSE);
 
-	gtk_window_set_title(GTK_WINDOW(window), "GNU Robots");
-	gtk_window_set_resizable(GTK_WINDOW(window), FALSE);
+  /* stdio is redirected in here...: */
+  cmdwin = ui_cmdwin_new();
+  /* ^so that's needed before guile can start... */
 
-	/* stdio is redirected in here...: */
-	window->priv->cmdwin = ui_cmdwin_new();
-	/* ^so that's needed before guile can start... */
+  arena = GTK_WIDGET(ui_arena_new());
 
-	window->priv->arena = ui_arena_new();
+  //  ui_choose_file(self, "Select Map File");
 }
 
-void ui_window_postinit(UIWindow *window, Map* volatile* map)
+static void ui_window_postinit(Map* volatile* map)
 {
 	GtkWidget *vbox;
 
@@ -73,24 +64,51 @@ void ui_window_postinit(UIWindow *window, Map* volatile* map)
 	while(!*map); /* wait for map object creation by guile thread */
 
 	/* ... because we need guile to load the map before we do this: */
-	ui_arena_set_map(UI_ARENA(window->priv->arena), *map);
+	ui_arena_set_map(UI_ARENA(arena), *map);
 
 	/* TODO: Add menu first etc */
-	gtk_box_pack_start(GTK_BOX(vbox), window->priv->arena, TRUE, TRUE, 0);
-	gtk_box_pack_start(GTK_BOX(vbox), window->priv->cmdwin, TRUE, TRUE, 0);
+	gtk_box_pack_start(GTK_BOX(vbox), arena, TRUE, TRUE, 0);
+	gtk_box_pack_start(GTK_BOX(vbox), cmdwin, TRUE, TRUE, 0);
 
-	gtk_container_add(GTK_CONTAINER(window), vbox);
+	gtk_container_add(GTK_CONTAINER(mainwin), vbox);
 
-	gtk_widget_show(window->priv->cmdwin);
-	gtk_widget_show(window->priv->arena);
+	gtk_widget_show(cmdwin);
+	gtk_widget_show(arena);
 	gtk_widget_show(vbox);
-	gtk_widget_show(GTK_WIDGET(window));
+	gtk_widget_show(mainwin);
 
-	ui_arena_postinit(UI_ARENA(window->priv->arena));
+	ui_arena_postinit(UI_ARENA(arena));
 }
 
-static void ui_window_class_init(UIWindowClass *klass)
+gboolean ui_gui_init()
 {
-	g_type_class_add_private(G_OBJECT_CLASS(klass),
-		sizeof(UIWindowPrivate));
+  gdk_threads_init();
+  gdk_threads_enter();
+  gtk_init(0, NULL);
+
+  ui_window_init();
+  
+  gdk_threads_leave();
+
+  return((NULL == mainwin)? FALSE: TRUE);
+}
+
+void ui_gui_main(Map *map, GRobot *robot)
+{
+        gdk_threads_enter();
+	ui_window_postinit(&map); /* waits for guile to load map... */
+
+	/* draw the map */
+	ui_arena_draw(UI_ARENA(arena));
+	ui_arena_update_status(UI_ARENA(arena),
+			       "Welcome to GNU Robots", NULL,
+	                       robot->energy, robot->score, robot->shields);
+
+	gtk_main();
+        gdk_threads_leave();
+}
+
+UIArena* ui_window_get_arena()
+{
+  return UI_ARENA(arena);
 }
