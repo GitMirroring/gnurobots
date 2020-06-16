@@ -30,7 +30,6 @@
 
 #include "api.h"			/* robot API, as Scheme functions */
 #include "ui-window.h"
-#include "ui-window-private.h"
 #include "config.h"
 #include "configs.h"
 #include "map.h"			/* Game Map */

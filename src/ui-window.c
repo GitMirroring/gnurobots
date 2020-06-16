@@ -20,7 +20,6 @@
 #include "ui-cmdwin.h"
 #include "ui-arena.h"
 
-#include "main.h"
 #include "grobot.h"
 #include "map.h"
 
@@ -34,7 +33,6 @@ static void on_ui_window_destroy(GtkWidget *widget, gpointer data)
 {
 	gtk_widget_hide(widget);
 	gtk_main_quit();
-	exit_nicely();
 }
 
 static void ui_window_init()
