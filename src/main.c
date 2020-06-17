@@ -261,7 +261,7 @@ int main(int argc, char **argv)
 	}
 
 	/* Check that files exist */
-	if (!try_file_paths(main_argv[1], MAPS_PATH, getenv(MAPS_PATH_ENV)))
+	if (!try_file_paths(main_argv[1], getenv(MAPS_PATH_ENV), MAPS_PATH))
 	{
 	  g_fprintf(stderr,
 		    "%s: %s: game map file does not exist or is not readable\n",
@@ -276,7 +276,7 @@ int main(int argc, char **argv)
 	/* Now the Scheme file */
 	if (main_argv[2] != NULL)
 	{
-	  if (!try_file_paths(main_argv[2], SCRIPTS_PATH, getenv(SCRIPTS_PATH_ENV)))
+	  if (!try_file_paths(main_argv[2], getenv(SCRIPTS_PATH_ENV), SCRIPTS_PATH))
 	    {
 	      g_fprintf(stderr,
 			"%s: %s: scheme file does not exist or is not readable\n",
