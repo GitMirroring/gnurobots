@@ -278,7 +278,7 @@ api_callback_scm(gpointer data)
 		("under certain conditions; see the file `COPYING' for details.\n");
 	g_printf("Loading Guile ... Please wait\n\n");
 
-	scm_boot_guile(3, main_argv, api_main_prog, NULL);
+	scm_boot_guile(0, main_argv, api_main_prog, NULL);
 
 	return NULL; /* never gets here, but keeps compiler happy */
 }

@@ -39,6 +39,49 @@ static void on_ui_window_destroy(GtkWidget *widget, gpointer data)
 	gtk_main_quit();
 }
 
+
+static gchar* ui_window_choose_file(GtkWidget *parent, gchar *title, gint num_shortcuts, gchar **shortcuts)
+{
+  GtkWidget* file_chooser =
+    gtk_file_chooser_dialog_new(title,
+				GTK_WINDOW(parent),
+				GTK_FILE_CHOOSER_ACTION_OPEN,
+				GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+				GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT,
+				NULL);
+
+  for(gint i = 0; i < num_shortcuts; i++)
+    {
+      if(NULL != shortcuts[i])
+	gtk_file_chooser_add_shortcut_folder(GTK_FILE_CHOOSER (file_chooser), shortcuts[i], NULL);
+    }
+    
+  char *filename = NULL;
+  if (gtk_dialog_run (GTK_DIALOG (file_chooser)) == GTK_RESPONSE_ACCEPT)
+    {
+      filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER (file_chooser));
+    }
+  gtk_widget_destroy(file_chooser);
+ 
+  return(filename);
+}
+
+static void on_ui_window_map_load_file(GtkWidget *widget, gpointer data)
+{
+  g_print("on_ui_window_map_load_file\n");
+
+  const gint num_shortcuts = 2;
+  gchar **shortcuts = g_malloc(num_shortcuts * sizeof(gchar**));
+  shortcuts[0] = getenv(MAPS_PATH_ENV);
+  shortcuts[1] = MAPS_PATH;
+
+  gchar *map_filename = ui_window_choose_file(widget, "Load Map File", num_shortcuts, shortcuts);
+
+  g_free(shortcuts);
+
+  g_print("on_ui_window_map_load: %s\n", map_filename);
+}
+
 static void
 ui_window_about (GtkAction *action,
 		 GtkWidget *window)
@@ -98,17 +141,12 @@ ui_window_about (GtkAction *action,
   g_object_unref (transparent);
 }
 
-static void print_hello(GtkWidget *w, gpointer data)
-{
-  g_message("Hello World!\n");
-}
-
 static GtkWidget *ui_window_menu()
 {
   GtkItemFactoryEntry menu_items[] =
     {
      {"/_File", NULL, NULL, 0, "<Branch>"},
-     /* {"/_File/_Open Map File", "<control>O", print_hello, 0, "<StockItem>", GTK_STOCK_OPEN}, */
+     {"/_File/_Open Map File", "<control>O", on_ui_window_map_load_file, 0, "<StockItem>", GTK_STOCK_OPEN},
      /* {"/_File/Open _Scheme File", "<control>S", print_hello, 0, "<StockItem>", GTK_STOCK_OPEN}, */
      {"/_File/_Quit", "<control>Q", on_ui_window_destroy, 0, "<StockItem>", GTK_STOCK_QUIT},
      {"/_Help", NULL, NULL, 0, "<Branch>"},
@@ -128,7 +166,7 @@ static GtkWidget *ui_window_menu()
   return(gtk_item_factory_get_widget(item_factory, "<GnurobotsMain>"));
 }
 
-static void ui_window_init()
+static void ui_window_init(Map *map)
 {
   mainwin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
   g_signal_connect(G_OBJECT(mainwin), "destroy",
@@ -143,20 +181,16 @@ static void ui_window_init()
   /* ^so that's needed before guile can start... */
 
   arena = GTK_WIDGET(ui_arena_new());
+  ui_arena_set_map(UI_ARENA(arena), map);
 
   //  ui_choose_file(self, "Select Map File");
 }
 
-static void ui_window_postinit(Map* volatile* map)
+static void ui_window_postinit()
 {
 	GtkWidget *vbox;
 
 	vbox = gtk_vbox_new(FALSE, 2);
-
-	while(!*map); /* wait for map object creation by guile thread */
-
-	/* ... because we need guile to load the map before we do this: */
-	ui_arena_set_map(UI_ARENA(arena), *map);
 
 	/* TODO: Add menu first etc */
 	gtk_box_pack_start(GTK_BOX(vbox), menubar, TRUE, TRUE, 0);
@@ -174,23 +208,23 @@ static void ui_window_postinit(Map* volatile* map)
 	ui_arena_postinit(UI_ARENA(arena));
 }
 
-gboolean ui_gui_init()
+gboolean ui_gui_init(Map *map)
 {
   gdk_threads_init();
   gdk_threads_enter();
   gtk_init(0, NULL);
 
-  ui_window_init();
+  ui_window_init(map);
   
   gdk_threads_leave();
 
   return((NULL == mainwin)? FALSE: TRUE);
 }
 
-void ui_gui_main(Map *map, GRobot *robot)
+void ui_gui_main(GRobot *robot)
 {
         gdk_threads_enter();
-	ui_window_postinit(&map); /* waits for guile to load map... */
+	ui_window_postinit();
 
 	/* draw the map */
 	ui_arena_draw(UI_ARENA(arena));

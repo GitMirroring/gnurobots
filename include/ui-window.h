@@ -25,7 +25,7 @@
 G_BEGIN_DECLS
 
 gboolean ui_gui_init();
-void ui_gui_main(Map *map, GRobot *robot);
+void ui_gui_main(GRobot *robot);
 
 // TODO: decomm this one once we don't need to be passing it around.
 UIArena* ui_window_get_arena();

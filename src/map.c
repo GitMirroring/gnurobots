@@ -17,28 +17,49 @@
  * along with GNU Robots.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <unistd.h>     /* for getopt */
 #include <stdio.h>
-#include <string.h>     /* for strdup */
 
 #include <glib.h>
 
 #include "configs.h"
 #include "map.h"
 
-G_DEFINE_TYPE(Map, map, G_TYPE_OBJECT)
+G_DEFINE_TYPE(Map, map, G_TYPE_OBJECT);
 
-enum
+static guint map_update_signal = 0;
+static gboolean map_update_signal_set = FALSE;
+
+static void
+map_constructed (GObject *obj)
 {
-  ARG_0,
-  ARG_SIZE
-};
+  /* update the object state depending on constructor properties */
 
-static void map_set_property (GObject *object, guint prop_id,
-                  const GValue *value, GParamSpec *pspec);
+  /* Always chain up to the parent constructed function to complete object
+   * initialisation. */
+  G_OBJECT_CLASS (map_parent_class)->constructed (obj);
+}
 
-static void map_get_property (GObject *object, guint prop_id,
-                  GValue *value, GParamSpec *pspec);
+static void
+map_finalize (GObject *obj)
+{
+  Map *self = MAP (obj);
+
+  g_free (self->map_filename);
+
+  /* Free the map if any */
+  if (self->_map != NULL)
+    {
+      for (guint x = 0; x < map_get_max_x(self); x++)
+	{
+	  g_free (self->_map[x]);
+	}
+      g_free (self->_map);
+    }
+
+  /* Always chain up to the parent finalize function to complete object
+   * destruction. */
+  G_OBJECT_CLASS (map_parent_class)->finalize (obj);
+}
 
 static void
 map_class_init (MapClass *klass)
@@ -46,218 +67,270 @@ map_class_init (MapClass *klass)
   GObjectClass *gobject_class;
 
   gobject_class = G_OBJECT_CLASS(klass);
+  gobject_class->constructed = map_constructed;
+  gobject_class->finalize = map_finalize;
 
-  gobject_class->set_property = map_set_property;
-  gobject_class->get_property = map_get_property;
+  map_update_signal =
+    g_signal_new("map-update",
+		 G_TYPE_MAP,
+		 G_SIGNAL_ACTION,
+		 0,
+                 NULL /* accumulator */,
+                 NULL /* accumulator data */,
+                 NULL /* C marshaller */,
+                 G_TYPE_NONE /* return_type */,
+                 0     /* n_params */,
+                 NULL  /* param_types */);
+  map_update_signal_set = TRUE;
+}
 
-  g_object_class_install_property (G_OBJECT_CLASS (klass), ARG_SIZE,
-                   g_param_spec_pointer ("size",
-                             "Size",
-                             "The size of the map",
-                             G_PARAM_READWRITE |
-                             G_PARAM_CONSTRUCT));
+gboolean map_init_map(Map *self)
+{
+  g_return_val_if_fail(G_IS_MAP(self), FALSE);
+  g_return_val_if_fail(NULL != self, FALSE);
+
+  gint max_x = map_get_max_x(self);
+  gint max_y = map_get_max_y(self);
+  if(max_x == 0 || max_y == 0) {
+    g_error("map_init_map: attempt to initialize map before setting max_x (%d) and max_y (%d).", max_x, max_y);
+    return(FALSE);
+  }
+
+  /* Free the map if any */
+  if (self->_map != NULL)
+    {
+      for (guint x = 0; x < max_x; x++)
+	{
+	  g_free (self->_map[x]);
+	}
+      g_free (self->_map);
+    }
+
+  /* Allocate the according to the new size */
+  self->_map = g_malloc (max_x * sizeof (gint **));
+
+  for (guint x = 0; x < max_x; x++)
+    {
+      self->_map[x] = g_malloc (max_y * sizeof (gint));
+    }
+
+  /* Set Reasonable Starting Values (all walls) */
+  self->mass_update = TRUE;
+  for (guint x = 0; x < max_x; x++)
+    {
+      for (guint y = 0; y < max_y; y++)
+	{
+	  map_set_loc(self, x, y, WALL);
+	}
+    }
+  self->mass_update = FALSE;
+  return(TRUE);
 }
 
 static void
-map_init (Map *map)
+map_init (Map *self)
 {
-  map->_map = NULL;
-  map->size.num_rows = -1;
-  map->size.num_cols = -1;
+  self->_map = NULL;
+  self->max_x = 0;
+  self->max_y = 0;
+  self->mass_update = FALSE;
+  self->map_filename = NULL;
+}
+
+gboolean
+map_set_loc(Map *self, gint x, gint y, gchar thingchar)
+{
+  g_return_val_if_fail(G_IS_MAP(self), FALSE);
+  g_return_val_if_fail(NULL != self, FALSE);
+  
+  gboolean retval = TRUE;
+
+  if(x >= 0 && x < map_get_max_x(self) &&
+     y >= 0 && y < map_get_max_y(self))
+    {
+      switch (thingchar)
+	{
+	case SPACE:
+	case WALL:
+	case BADDIE:
+	case PRIZE:
+	case FOOD:
+	case ROBOT:
+	  self->_map[x][y] = thingchar;
+	  break;
+	default:
+	  /* not a valid map char */
+	  retval = FALSE;
+	  break;
+	}
+    }
+  else
+    {
+      g_printerr("Map reference out of range x: %d (max %d); y: %d (max %d)\n",
+		 x, map_get_max_x(self), y, map_get_max_y(self));
+      exit(EXIT_FAILURE);
+    }
+
+  if(retval && ! self->mass_update)
+    g_signal_emit(self, map_update_signal, 0 /* details */);
+  return(retval);
+}
+
+gchar
+map_get_loc(Map *self, gint x, gint y)
+{
+  if(! G_IS_MAP(self))
+    {
+      g_printerr("map_get_loc attempted on non-map\n");
+      exit(EXIT_FAILURE);
+    }
+  if(NULL == self)
+    {
+      g_printerr("map_get_loc attempted on NULL map\n");
+      exit(EXIT_FAILURE);
+    }
+
+  if(x >= 0 && x < map_get_max_x(self) &&
+     y >= 0 && y < map_get_max_y(self))
+    {
+      return(self->_map[x][y]);
+    }
+  else
+    {
+      g_printerr("Map reference out of range x: %d (max %d); y: %d (max %d)\n",
+		 x, map_get_max_x(self), y, map_get_max_y(self));
+      exit(EXIT_FAILURE);
+    }
 }
 
 /* fload_map - loads a map file into memory. */
 static void
-fload_map (Map *map, FILE *stream)
+map_load_stream (Map *self, FILE *stream)
 {
-  gint ch;
-  gint i, j;
+  g_return_if_fail(G_IS_MAP (self));
 
+  gint row = 0, col = 0;
+
+  gint max_x = map_get_max_x(self);
+  gint max_y = map_get_max_y(self);
+
+  self->mass_update = TRUE;
   /* Read the map file */
-  i = 0;
-  j = 0;
-
+  gint ch;
   while ((ch = fgetc (stream)) != EOF)
   {
-    /* Add the ch to the map */
-    switch (ch)
-    {
-    case SPACE:
-    case WALL:
-    case BADDIE:
-    case PRIZE:
-    case FOOD:
-      map->_map[j][i] = ch;
-      break;
-
-    case '\n':
-      /* ignore the newline */
-      break;
-
-    default:
-      /* not a valid map char, but we'll add a space anyway */
-      map->_map[j][i] = SPACE;
-      break;
-    }               /* switch */
-
-    /* Check for newline */
-    if (ch == '\n')
-    {
-      /* the line may have ended early.  pad with WALL */
-      while (i < map->size.num_cols)
+    if(ch == '\n')
       {
-        map->_map[j][i++] = WALL;
+	++row;
+	col = 0;
       }
-    }
-
-    /* if newline */
-    /* Check for limits on map */
-    if (++i >= map->size.num_cols)
-    {
-      /* We have filled this line */
-      ++j;
-      i = 0;
-
-      /* Flush the buffer for this line */
-      while (ch != '\n')
+    else if(col >= max_x)
       {
-        ch = fgetc (stream);
+	// flush data past the max col size of the map
       }
-    }
-    /* if i */
-    if (j >= map->size.num_rows)
-    {
-      /* the map is filled */
-      return;
-    }
+    else if(map_set_loc(self, col, row, ch))
+      {
+	++col;
+      }
+    else if(map_set_loc(self, col, row, SPACE)) /* not a valid map char, but we'll add a space anyway */
+      {
+	++col;
+      }
+
+    if (row >= max_y) /* the map is filled */
+      break;
   }             /* while fgetc */
-
-  /* After the loop, we are done reading the map file.  Make sure this
-     is bounded by WALL. */
-  if (i > 0)
-  {
-    ++j;
-  }
-
-  for (i = 0; i < map->size.num_cols; i++)
-  {
-    map->_map[j][i] = WALL;
-  }
+  self->mass_update = FALSE;
+  g_signal_emit(self, map_update_signal, 0 /* details */);
 }
 
-static void
-cleanup_map (Map *map)
+static gboolean map_set_max_x(Map *self, const gint max_x)
 {
-  gint i, j;
+  g_return_val_if_fail(G_IS_MAP (self), FALSE);
+  g_return_val_if_fail(NULL == self->_map, FALSE);
+  g_return_val_if_fail(max_x > 0, FALSE);
 
-  /* make sure there is a wall at top/bottom */
-  for (i = 0; i < map->size.num_cols; i++)
-  {
-    map->_map[0][i] = WALL;
-    map->_map[map->size.num_rows - 1][i] = WALL;
-  }
-
-  /* make sure there is a wall at left/right */
-  for (j = 0; j < map->size.num_rows; j++)
-  {
-    map->_map[j][0] = WALL;
-    map->_map[j][map->size.num_cols - 1] = WALL;
-  }
+  self->max_x = max_x;
+  return(TRUE);
 }
 
-static void
-map_set_property (GObject *object, guint prop_id,
-          const GValue *value, GParamSpec *pspec)
+static gboolean map_set_max_y(Map *self, const gint max_y)
 {
-  Map *map;
-  guint i;
+  g_return_val_if_fail(G_IS_MAP (self), FALSE);
+  g_return_val_if_fail(NULL == self->_map, FALSE);
+  g_return_val_if_fail(max_y > 0, FALSE);
 
-  /* it's not null if we got it, but it might not be ours */
-  g_return_if_fail (G_IS_MAP (object));
-
-  map = MAP (object);
-
-  switch (prop_id)
-  {
-  case ARG_SIZE:
-    /* Free the map if any */
-    if (map->_map != NULL)
-    {
-      for (i = 0; i < map->size.num_rows; i++)
-      {
-        g_free (map->_map[i]);
-      }
-
-      g_free (map->_map);
-    }
-
-    /* Get the new size of the map */
-    g_memmove (&map->size, g_value_get_pointer (value), sizeof (MapSize));
-
-    /* Allocate the according to the new size */
-    map->_map = g_malloc (map->size.num_rows * sizeof (gint **));
-
-    for (i = 0; i < map->size.num_rows; i++)
-    {
-      map->_map[i] = g_malloc (map->size.num_cols * sizeof (gint));
-    }
-
-    break;
-  default:
-    G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
-    break;
-  }
+  self->max_y = max_y;
+  return(TRUE);
 }
 
-static void
-map_get_property (GObject *object, guint prop_id,
-          GValue *value, GParamSpec *pspec)
+gboolean map_get_max_x(Map *self)
 {
-  Map *map;
+  g_return_val_if_fail(G_IS_MAP (self), FALSE);
 
-  /* it's not null if we got it, but it might not be ours */
-  g_return_if_fail (G_IS_MAP (object));
+  return(self->max_x);
+}
 
-  map = MAP (object);
+gboolean map_get_max_y(Map *self)
+{
+  g_return_val_if_fail(G_IS_MAP (self), FALSE);
 
-  switch (prop_id)
-  {
-  case ARG_SIZE:
-    g_value_set_pointer (value, g_memdup (&map->size, sizeof (MapSize)));
-    break;
-  default:
-    G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
-    break;
-  }
+  return(self->max_y);
 }
 
 Map *
-map_new_from_file (const gchar *map_file, gint num_rows, gint num_cols)
+map_new_blank (gint num_rows, gint num_cols)
 {
-  Map *map;
-  FILE *stream;
-  MapSize size;
+  if(num_rows < 1 || num_cols < 1)
+    {
+      g_printerr("map_new_blank: invalid values given for num_rows and/or num_cols (%d, %d)\n", num_rows, num_cols);
+      return(NULL);
+    }
+  
+  Map *map = MAP(g_object_new (map_get_type(), NULL));
+  if(map_set_max_x(map, num_cols) &&
+     map_set_max_y(map, num_rows))
+    map_init_map(map);
+  else
+    g_printerr("Failed to initialize map.\n");
 
-  size.num_rows = num_rows;
-  size.num_cols = num_cols;
+  return(map);
+}
+
+gboolean
+map_load_filename (Map *self, const gchar *map_file)
+{
+  g_return_val_if_fail(G_IS_MAP (self), FALSE);
+
+  if(map_get_max_x(self) == 0 || map_get_max_y(self) == 0) {
+    g_error("map_load_filename: attempt to load file before initializing max_x and max_y.");
+    return(FALSE);
+  }
+
+  FILE *stream;
+
+  map_init_map(self);
 
   stream = fopen (map_file, "r");
 
   if (stream != NULL)
   {
-    /*map = MAP (g_object_new (map_get_type (), "size", &size, NULL));*/
-    map = MAP(g_object_new (map_get_type(), "size", &size, NULL));
-    fload_map (map, stream);
+    map_load_stream(self, stream);
     fclose (stream);
-    cleanup_map (map);
 
-    return map;
+    self->map_filename = g_strdup(map_file);
+    return(TRUE);
   }
-
-  /* else, no file to open */
-  else
+  else /* else, no file to open */
   {
     g_warning ("Could not open map file: %s\n", map_file);
-    return NULL;
+    return(FALSE);
   }
+}
+
+gchar* map_get_filename(Map *self)
+{
+  g_return_val_if_fail(G_IS_MAP (self), NULL);
+
+  return(g_strdup(self->map_filename));
 }

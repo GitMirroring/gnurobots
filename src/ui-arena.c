@@ -35,6 +35,7 @@
 
 #include <stdlib.h>
 
+#include <glib.h>
 #include <glib/gprintf.h>
 
 #include "grobot.h"
@@ -51,7 +52,6 @@ enum
 struct _UIArenaPrivate
 {
 	Map *map;
-	MapSize *map_size;
 
 	GdkPixmap *buf;
 	GdkFont *font;
@@ -92,7 +92,6 @@ static void ui_arena_init(UIArena *arena)
 	arena->priv = UI_ARENA_GET_PRIVATE(arena);
 
 	arena->priv->map = NULL;
-	arena->priv->map_size = NULL;
 	arena->priv->width = 400;
 	arena->priv->height = 200;
 	arena->priv->font = gdk_font_from_description(
@@ -124,12 +123,9 @@ static gboolean ui_arena_expose(GtkWidget *widget, GdkEventExpose *event,
 		event->area.x, event->area.y, event->area.x, event->area.y,
 		event->area.width, event->area.height);
 
-	if(arena->priv->map)
-	{
-		gdk_draw_rectangle(widget->window, widget->style->black_gc, FALSE,
-			0, 0, widget->allocation.width - 2,
-			widget->allocation.height - 1);
-	}
+	gdk_draw_rectangle(widget->window, widget->style->black_gc, FALSE,
+			   0, 0, widget->allocation.width - 2,
+			   widget->allocation.height - 1);
 
 	return FALSE;
 }
@@ -149,64 +145,70 @@ static gboolean ui_arena_configure(GtkWidget *widget,
 	return TRUE;
 }
 
+void ui_arena_on_map_update(Map *map, gpointer data)
+{
+  g_return_if_fail(IS_UI_ARENA(data));
+
+  g_print("ui_arena_on_map_update fired\n");
+  //  ui_arena_draw(UI_ARENA(data));
+}
+
 void ui_arena_set_map(UIArena *arena, Map *map)
 {
-	arena->priv->map = map;
+  arena->priv->map = map;
+  gint num_cols = map_get_max_x(arena->priv->map);
+  gint num_rows = map_get_max_y(arena->priv->map);
+  arena->priv->width = num_cols * TILE_SIZE;
+  arena->priv->height = num_rows * TILE_SIZE + 32;
 
-	g_object_get(G_OBJECT(arena->priv->map), "size",
-		&arena->priv->map_size, NULL);
-
-	arena->priv->width = arena->priv->map_size->num_cols * TILE_SIZE;
-	arena->priv->height = arena->priv->map_size->num_rows * TILE_SIZE + 32;
-
-	gtk_widget_set_size_request(GTK_WIDGET(arena), arena->priv->width,
-		arena->priv->height);
+  gtk_widget_set_size_request(GTK_WIDGET(arena), arena->priv->width,
+			      arena->priv->height);
+  g_signal_connect(map, "map-update", G_CALLBACK(ui_arena_on_map_update), arena);
 }
 
 void ui_arena_draw(UIArena *arena)
 {
-	gint i, j;
+	gint col, row;
 
-	if(!arena->priv->map)
-		return;
-
-	for (j = 0; j < arena->priv->map_size->num_rows; j++)
+	gint num_cols = map_get_max_x(arena->priv->map);
+	gint num_rows = map_get_max_y(arena->priv->map);
+	for (row = 0; row < num_rows; row++)
 	{
-		for (i = 0; i < arena->priv->map_size->num_cols; i++)
+		for (col = 0; col < num_cols; col++)
 		{
-			switch(MAP_GET_OBJECT(arena->priv->map, i, j))
+		  switch(map_get_loc(arena->priv->map, col, row))
 			{
 			case '\0':
-				put_tile(arena, arena->priv->wall, i * TILE_SIZE,
-					j * TILE_SIZE);
+				put_tile(arena, arena->priv->wall, col * TILE_SIZE,
+					row * TILE_SIZE);
 				break;
 			case SPACE:
-				put_tile(arena, arena->priv->space, i * TILE_SIZE,
-					j * TILE_SIZE);
+				put_tile(arena, arena->priv->space, col * TILE_SIZE,
+					row * TILE_SIZE);
 				break;
 			case FOOD:
-				put_tile(arena, arena->priv->food, i * TILE_SIZE,
-					j * TILE_SIZE);
+				put_tile(arena, arena->priv->food, col * TILE_SIZE,
+					row * TILE_SIZE);
 				break;
 			case PRIZE:
-				put_tile(arena, arena->priv->prize, i * TILE_SIZE,
-					j * TILE_SIZE);
+				put_tile(arena, arena->priv->prize, col * TILE_SIZE,
+					row * TILE_SIZE);
 				break;
 			case WALL:
-				put_tile(arena, arena->priv->wall, i * TILE_SIZE,
-					j * TILE_SIZE);
+				put_tile(arena, arena->priv->wall, col * TILE_SIZE,
+					row * TILE_SIZE);
 				break;
 			case BADDIE:
-				put_tile(arena, arena->priv->baddie, i * TILE_SIZE,
-					j * TILE_SIZE);
+				put_tile(arena, arena->priv->baddie, col * TILE_SIZE,
+					row * TILE_SIZE);
 				break;
 			case ROBOT:
-				put_tile(arena, arena->priv->robotDirs[robot->dir], i * TILE_SIZE,
-					j * TILE_SIZE);
+				put_tile(arena, arena->priv->robotDirs[robot->dir], col * TILE_SIZE,
+					row * TILE_SIZE);
 				break;
 			default:
-				put_tile(arena, arena->priv->wall, i * TILE_SIZE,
-					j * TILE_SIZE);
+				put_tile(arena, arena->priv->wall, col * TILE_SIZE,
+					row * TILE_SIZE);
 				break;
 			}
 		}
@@ -241,9 +243,11 @@ static void create_image (UIArena *arena, gchar **data, GdkPixmap **image)
 
 static void put_tile(UIArena *arena, GdkPixmap *image, gint x, gint y)
 {
-	gdk_draw_drawable(arena->priv->buf,
-		GTK_WIDGET(arena)->style->fg_gc[GTK_WIDGET_STATE(arena)],
-		GDK_DRAWABLE(image), 0, 0, x, y, TILE_SIZE, TILE_SIZE);
+  //gdk_threads_enter();
+  gdk_draw_drawable(arena->priv->buf,
+		    GTK_WIDGET(arena)->style->fg_gc[GTK_WIDGET_STATE(arena)],
+		    GDK_DRAWABLE(image), 0, 0, x, y, TILE_SIZE, TILE_SIZE);
+  //gdk_threads_leave();
 }
 
 void ui_arena_update_status(UIArena *arena, const gchar *fmt, const gchar *thing,
@@ -252,20 +256,21 @@ void ui_arena_update_status(UIArena *arena, const gchar *fmt, const gchar *thing
 	gchar status[20];
 	gint x = 0;
 	gchar *s = NULL;
+	gint num_rows = map_get_max_y(arena->priv->map);
 
 	while(x < arena->priv->width)
 	{
 		gdk_draw_drawable(arena->priv->buf,
 			GTK_WIDGET(arena)->style->white_gc,
 			arena->priv->statusbar, 0, 0, x,
-			arena->priv->map_size->num_rows * TILE_SIZE, 96, 32);
+			num_rows * TILE_SIZE, 96, 32);
 		x += 96;
 	}
 
 	s = g_strdup_printf(fmt, thing);
 	gdk_draw_string(arena->priv->buf, arena->priv->font,
 		GTK_WIDGET(arena)->style->white_gc, 3,
-		arena->priv->map_size->num_rows * TILE_SIZE + 16, s);
+		num_rows * TILE_SIZE + 16, s);
 	g_free(s);
 
 	if(energy > -1)
@@ -273,7 +278,7 @@ void ui_arena_update_status(UIArena *arena, const gchar *fmt, const gchar *thing
 		g_sprintf(status, "Robot Energy: %3ld", energy);
 		gdk_draw_string(arena->priv->buf, arena->priv->font,
 			GTK_WIDGET(arena)->style->white_gc, 240,
-			arena->priv->map_size->num_rows * TILE_SIZE + 12, status);
+			num_rows * TILE_SIZE + 12, status);
 	}
 
 	if (score > -1)
@@ -281,7 +286,7 @@ void ui_arena_update_status(UIArena *arena, const gchar *fmt, const gchar *thing
 		g_sprintf (status, "Robot Score: %3ld", score);
 		gdk_draw_string(arena->priv->buf, arena->priv->font,
 			GTK_WIDGET(arena)->style->white_gc, 240,
-			arena->priv->map_size->num_rows * TILE_SIZE + 25, status);
+			num_rows * TILE_SIZE + 25, status);
 	}
 
 	if (shields > -1)
@@ -289,7 +294,7 @@ void ui_arena_update_status(UIArena *arena, const gchar *fmt, const gchar *thing
 		g_sprintf (status, "Robot Shields: %3ld", shields);
 		gdk_draw_string(arena->priv->buf, arena->priv->font,
 			GTK_WIDGET(arena)->style->white_gc, 480,
-			arena->priv->map_size->num_rows * TILE_SIZE + 12, status);
+			num_rows * TILE_SIZE + 12, status);
 	}
 
 	gtk_widget_queue_draw_area(GTK_WIDGET(arena), 0, 0, arena->priv->width,

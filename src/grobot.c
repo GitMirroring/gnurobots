@@ -404,12 +404,12 @@ gboolean g_robot_move(GRobot *robot, gint steps)
 
 		robot->energy -= 2;
 
-		switch (MAP_GET_OBJECT(robot->map, x_to, y_to))
+		switch (map_get_loc(robot->map, x_to, y_to))
 		{
 		case SPACE:
 			/* move the robot there */
-			MAP_SET_OBJECT(robot->map, robot->x, robot->y, SPACE);
-			MAP_SET_OBJECT(robot->map, x_to, y_to, ROBOT);
+			map_set_loc(robot->map, robot->x, robot->y, SPACE);
+			map_set_loc(robot->map, x_to, y_to, ROBOT);
 
 			break;
 
@@ -495,7 +495,7 @@ gboolean g_robot_smell(GRobot *robot, gchar *str)
 		for (j = robot->y - 1; j <= robot->y + 1; j++)
 		{
 			if (!(i == robot->x && j == robot->y)
-				&& MAP_GET_OBJECT(robot->map, i, j) == th)
+				&& map_get_loc(robot->map, i, j) == th)
 			{
 				/* Found it */
 				return TRUE;
@@ -552,7 +552,7 @@ gboolean g_robot_feel(GRobot *robot, gchar *str)
 	ui_arena_robot_feel(robot->ui, robot->x, robot->y, robot->dir, x_to,
 		y_to, robot->energy, robot->score, robot->shields, str);
 
-	if (MAP_GET_OBJECT(robot->map, x_to, y_to) == BADDIE)
+	if (map_get_loc(robot->map, x_to, y_to) == BADDIE)
 	{
 		/* touching a baddie is hurtful */
 		if (robot->shields < 1)
@@ -561,7 +561,7 @@ gboolean g_robot_feel(GRobot *robot, gchar *str)
 		}
 	}
 
-	if (MAP_GET_OBJECT(robot->map, x_to, y_to) == th)
+	if (map_get_loc(robot->map, x_to, y_to) == th)
 	{
 		return TRUE;
 	}
@@ -614,7 +614,7 @@ gboolean g_robot_look(GRobot *robot, gchar *str)
 	ui_arena_robot_look(robot->ui, robot->x, robot->y, robot->dir, x_to,
 		y_to, robot->energy, robot->score, robot->shields, str);
 
-	while (MAP_GET_OBJECT(robot->map, x_to, y_to) == SPACE)
+	while (map_get_loc(robot->map, x_to, y_to) == SPACE)
 	{
 		/* move the focus */
 		x_to += dx;
@@ -622,7 +622,7 @@ gboolean g_robot_look(GRobot *robot, gchar *str)
 	}
 
 	/* Outside the loop, we have found something */
-	if (MAP_GET_OBJECT(robot->map, x_to, y_to) == th)
+	if (map_get_loc(robot->map, x_to, y_to) == th)
 	{
 		return TRUE;
 	}
@@ -676,7 +676,7 @@ gboolean g_robot_grab(GRobot *robot)
 
 	/* Did we grab it? */
 
-	switch (MAP_GET_OBJECT(robot->map, x_to, y_to))
+	switch (map_get_loc(robot->map, x_to, y_to))
 	{
 	case SPACE:
 	case WALL:
@@ -703,7 +703,7 @@ gboolean g_robot_grab(GRobot *robot)
 	}
 
 	/* only successful grabs get here */
-	MAP_SET_OBJECT(robot->map, x_to, y_to, SPACE);
+	map_set_loc(robot->map, x_to, y_to, SPACE);
 	ui_arena_add_thing(robot->ui, x_to, y_to, SPACE);
 
 	return TRUE;
@@ -753,7 +753,7 @@ gboolean g_robot_zap(GRobot *robot)
 		y_to, robot->energy, robot->score, robot->shields);
 
 	/* Did we destroy it? */
-	switch (MAP_GET_OBJECT(robot->map, x_to, y_to))
+	switch (map_get_loc(robot->map, x_to, y_to))
 	{
 	case SPACE:
 	case WALL:
@@ -769,7 +769,7 @@ gboolean g_robot_zap(GRobot *robot)
 	}
 
 	/* only success gets here */
-	MAP_SET_OBJECT(robot->map, x_to, y_to, SPACE);
+	map_set_loc(robot->map, x_to, y_to, SPACE);
 	ui_arena_add_thing(robot->ui, x_to, y_to, SPACE);
 
 	return TRUE;

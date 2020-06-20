@@ -35,38 +35,38 @@ G_BEGIN_DECLS
 #define MAP_CLASS(klass)	  G_TYPE_CHECK_CLASS_CAST((klass), \
                                   G_TYPE_MAP, MapClass)
 
-typedef struct
-{
-  gint num_rows;
-  gint num_cols;
-} MapSize;
-
 typedef struct _Map Map;
 typedef struct _MapClass MapClass;
 
 struct _Map {
   GObject 	object;
 
-  /* The actual Map */
+  /* The actual Map all values should be treated as private */
   gint 		**_map;
-  MapSize	size;
-
-  gint 		errors;
+  gint          max_x;
+  gint          max_y;
+  gboolean      mass_update;
+  gchar         *map_filename;
 };
 
 struct _MapClass {
   GObjectClass	parent_class;
 };
 
-/* some convenient macros */
-#define MAP_GET_OBJECT(map, x, y)	    	((map)->_map[(y)][(x)])
-#define MAP_SET_OBJECT(map, x, y, thing)	((map)->_map[(y)][(x)] = thing)
+/* Our object methods */
 
-/* normal GObject stuff */
-GType map_get_type(void);
+gint map_get_max_x(Map *self);
+gint map_get_max_y(Map *self);
 
-/* Our object functions */
-Map* map_new_from_file(const gchar *map, gint num_rows, gint num_cols);
+gboolean map_load_filename(Map *self, const gchar *filename);
+
+gboolean map_set_loc(Map *self, gint x, gint y, gchar thingchar);
+gchar map_get_loc(Map *self, gint x, gint y);
+gboolean map_init_map(Map *self);
+gchar* map_get_filename(Map *self);
+
+/* Helper function to generate a new map */
+Map *map_new_blank (gint max_x, gint max_y);
 
 G_END_DECLS
 

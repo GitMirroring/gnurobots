@@ -40,34 +40,25 @@
 /* Globals (share with api.c) */
 GRobot *robot = NULL;		/* The current robot */
 UIArena *arena;
-Map *map = NULL;
 
 /* void gui_init(); */
 /* void gui_main(); */
 /* gint is_file_readable(const gchar * filename); */
 
-static void map_init(gchar *map_file)
-{
-	g_printf("Map file: %s\n", map_file);
+/* static void map_init(gchar *map_file) */
+/* { */
+/* 	g_printf("Map file: %s\n", map_file); */
 
-	map = map_new_from_file(map_file, DEFAULT_MAP_ROWS,
-		DEFAULT_MAP_COLUMNS);
+/* 	/\* ensure the robot is placed properly *\/ */
+/* 	map_put_thing(G_ROBOT_POSITION_Y(robot), */
+/* 		      G_ROBOT_POSITION_X(robot), ROBOT); */
 
-	if (map == NULL)
-	{
-		exit (EXIT_FAILURE);
-	}
+/* 	/\* Now initialize the rest of the Robot properties *\/ */
+/* 	/\* g_object_set(G_OBJECT(robot), *\/ */
+/* 	/\* 	"user-interface", G_OBJECT(arena), "map", G_OBJECT(map), NULL); *\/ */
 
-	/* ensure the robot is placed properly */
-	MAP_SET_OBJECT(map, G_ROBOT_POSITION_Y(robot),
-		G_ROBOT_POSITION_X(robot), ROBOT);
-
-	/* Now initialize the rest of the Robot properties */
-	g_object_set(G_OBJECT(robot),
-		"user-interface", G_OBJECT(arena), "map", G_OBJECT(map), NULL);
-
-	g_signal_connect(G_OBJECT(robot), "death", G_CALLBACK(death), NULL);
-}
+/* 	g_signal_connect(G_OBJECT(robot), "death", G_CALLBACK(death), NULL); */
+/* } */
 
 /************************************************************************
  * gint is_file_readable (const gchar *filename)                        *
@@ -222,7 +213,7 @@ int main(int argc, char **argv)
 
 		case 'f':
 			/* Set map file */
-			main_argv[1] = optarg;	/* pointer assignment */
+			main_argv[1] = g_strdup(optarg); /* copy string */
 			break;
 
 		case 's':
@@ -256,17 +247,17 @@ int main(int argc, char **argv)
 	{
 		main_argv[1] = g_malloc(MAX_PATH);
 		g_strlcpy(main_argv[1], DEFAULT_MAP, MAX_PATH);
-		g_fprintf(stderr, "map file not specified, trying default: %s\n",
-			main_argv[1]);
+		g_printerr("%s: map file not specified, trying default: %s\n",
+			   argv[0], main_argv[1]);
 	}
 
 	/* Check that files exist */
 	if (!try_file_paths(main_argv[1], getenv(MAPS_PATH_ENV), MAPS_PATH))
 	{
-	  g_fprintf(stderr,
-		    "%s: %s: game map file does not exist or is not readable\n",
-		    argv[0], main_argv[1]);
-	  exit(EXIT_FAILURE);
+	  g_printerr("%s: %s: game map file does not exist or is not readable\n",
+		     argv[0], main_argv[1]);
+	  g_free(main_argv[1]);
+	  main_argv[1] = NULL;
 	}
 	else
 	  {
@@ -278,14 +269,13 @@ int main(int argc, char **argv)
 	{
 	  if (!try_file_paths(main_argv[2], getenv(SCRIPTS_PATH_ENV), SCRIPTS_PATH))
 	    {
-	      g_fprintf(stderr,
-			"%s: %s: scheme file does not exist or is not readable\n",
-			argv[0], main_argv[2]);
+	      g_printerr("%s: %s: scheme file does not exist or is not readable\n",
+			 argv[0], main_argv[2]);
 	      exit(EXIT_FAILURE);
 	    }
 	  else
 	    {
-	      g_printf("%s: Using scheme file: %s\n", argv[0], main_argv[1]);
+	      g_printf("%s: Using scheme file: %s\n", argv[0], main_argv[2]);
 	    }
 	}
 	else
@@ -294,23 +284,53 @@ int main(int argc, char **argv)
 		main_argv[2] = "";
 	}
 
+	g_printf("%s: Initializing map\n", argv[0]);
+	Map *map = map_new_blank(DEFAULT_MAP_ROWS, DEFAULT_MAP_COLUMNS);
+	if(NULL == map)
+	  {
+	    g_printerr("Failure to initialize map\n");
+	    exit(EXIT_FAILURE);
+	  }
+	if(NULL != main_argv[1])
+	  if(!map_load_filename(map, main_argv[1]))
+	    {
+	      g_printerr("%s failed to load map file: %s", argv[0], main_argv[1]);
+	      exit(EXIT_FAILURE);
+	    }
+
+	g_printf("%s: Initializing robot\n", argv[0]);
 	/* Create a robot Object */
 	robot = g_robot_new(1, 1, EAST, 0, DEFAULT_ENERGY, DEFAULT_SHIELDS, 0, 0,
 		NULL, NULL);
 
 	g_assert(robot != NULL);
 
+	/* ensure the robot is placed properly */
+	map_set_loc(map,
+		    G_ROBOT_POSITION_X(robot),
+		    G_ROBOT_POSITION_Y(robot),
+		    ROBOT);
+
 	g_printf("Loading GTK Interface ... Please wait\n\n");
-	ui_gui_init();
+	ui_gui_init(map);
 	arena = ui_window_get_arena();
-	
-	map_init(main_argv[1]);
 
-	g_thread_unref(g_thread_new(NULL, api_callback_scm, main_argv));
+	/* Now initialize the rest of the Robot properties */
+	g_object_set(G_OBJECT(robot),
+		"user-interface", G_OBJECT(arena), "map", G_OBJECT(map), NULL);
 
-	ui_gui_main(map, robot);
+	g_signal_connect(G_OBJECT(robot), "death", G_CALLBACK(death), NULL);
 
-	return 0;				/* never gets here, but keeps compiler happy */
+	GThread *guile_thread = g_thread_new("Guile Thread", api_callback_scm, main_argv);
+
+	ui_gui_main(robot);
+
+	exit_nicely();
+	g_thread_unref(guile_thread);
+	g_object_unref(map);
+	g_object_unref(robot);
+
+	return EXIT_SUCCESS; /* never gets here, but keeps compiler happy */
 }
 
 void death(GRobot *robot)
