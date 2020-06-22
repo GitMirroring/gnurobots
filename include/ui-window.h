@@ -19,16 +19,13 @@
 #ifndef __UI_WINDOW_H__
 #define __UI_WINDOW_H__
 
-#include "map.h"
+#include <glib.h>
 #include "grobot.h"
 
 G_BEGIN_DECLS
 
 gboolean ui_gui_init();
 void ui_gui_main(GRobot *robot);
-
-// TODO: decomm this one once we don't need to be passing it around.
-UIArena* ui_window_get_arena();
 
 G_END_DECLS
 

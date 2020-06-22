@@ -23,13 +23,15 @@
 #include <glib.h>
 #include <string.h>
 #include <stdlib.h>
+#include <stdarg.h>
 
 G_DEFINE_TYPE(GRobot, g_robot, G_TYPE_OBJECT)
 
 enum
 {
-	DEATH,
-	LAST_SIGNAL
+ DEATH,
+ STATS_UPDATE,
+ LAST_SIGNAL
 };
 
 enum
@@ -43,7 +45,6 @@ enum
 	ARG_SHIELDS,
 	ARG_UNITS,
 	ARG_SHOTS,
-	ARG_USER_INTERFACE,
 	ARG_MAP
 };
 
@@ -138,13 +139,6 @@ static void g_robot_class_init(GRobotClass *klass)
 			G_MINLONG, G_MAXLONG, 0,
 			G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 
-	g_object_class_install_property(G_OBJECT_CLASS(klass),
-		ARG_USER_INTERFACE,
-		g_param_spec_object("user-interface",
-			"UserInterface",
-			"Reference to the UI object",
-			G_TYPE_OBJECT, G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
-
 	g_object_class_install_property(G_OBJECT_CLASS(klass), ARG_MAP,
 		g_param_spec_object("map",
 			"Map",
@@ -157,6 +151,17 @@ static void g_robot_class_init(GRobotClass *klass)
 		G_SIGNAL_RUN_LAST,
 		G_STRUCT_OFFSET(GRobotClass, death),
 		NULL, NULL, g_cclosure_marshal_VOID__VOID, G_TYPE_NONE, 0, NULL);
+	g_robot_signals[STATS_UPDATE] =
+	  g_signal_new("robot-stats-update",
+		       G_TYPE_ROBOT,
+		       G_SIGNAL_ACTION,
+		       0,
+		       NULL /* accumulator */,
+		       NULL /* accumulator data */,
+		       NULL /* C marshaller */,
+		       G_TYPE_NONE /* return_type */,
+		       1    /* n_params */,
+		       G_TYPE_POINTER  /* param_types */);
 }
 
 static void
@@ -197,23 +202,6 @@ g_robot_set_property(GObject *object, guint prop_id, const GValue *value,
 	case ARG_UNITS:
 		robot->units = g_value_get_long(value);
 		break;
-	case ARG_USER_INTERFACE:
-		if (robot->ui != NULL)
-		{
-			g_object_unref(robot->ui);
-		}
-
-		obj = g_value_get_object(value);
-		if (obj != NULL)
-		{
-			robot->ui = g_object_ref(obj);
-		}
-
-		else
-		{
-			robot->ui = NULL;
-		}
-		break;
 	case ARG_MAP:
 		if (robot->map != NULL)
 		{
@@ -223,7 +211,7 @@ g_robot_set_property(GObject *object, guint prop_id, const GValue *value,
 		obj = g_value_get_object(value);
 		if (obj != NULL)
 		{
-			robot->map = g_object_ref(obj);
+		  robot->map = (Map *) g_object_ref(obj);
 		}
 
 		else
@@ -274,9 +262,6 @@ g_robot_get_property(GObject *object, guint prop_id, GValue *value,
 	case ARG_UNITS:
 		g_value_set_long(value, robot->units);
 		break;
-	case ARG_USER_INTERFACE:
-		g_value_set_object(value, g_object_ref(G_OBJECT(robot->ui)));
-		break;
 	case ARG_MAP:
 		g_value_set_object(value, g_object_ref(G_OBJECT(robot->map)));
 		break;
@@ -287,7 +272,7 @@ g_robot_get_property(GObject *object, guint prop_id, GValue *value,
 }
 
 GRobot *g_robot_new(gint x, gint y, gint dir, glong score, glong energy,
-	glong shields, glong units, glong shots, UIArena *ui, Map *map)
+	glong shields, glong units, glong shots, Map *map)
 {
 
 	return G_ROBOT(g_object_new(g_robot_get_type(),
@@ -298,17 +283,12 @@ GRobot *g_robot_new(gint x, gint y, gint dir, glong score, glong energy,
 			"energy", energy,
 			"shields", shields,
 			"units", units,
-			"shots", shots, "user_interface", ui, "map", map, NULL));
+			"shots", shots, "map", map, NULL));
 }
 
 static void g_robot_dispose(GObject *object)
 {
 	GRobot *robot = G_ROBOT(object);
-
-	if (robot->ui != NULL)
-	{
-		g_object_unref(G_OBJECT(robot->ui));
-	}
 
 	if (robot->map != NULL)
 	{
@@ -323,456 +303,457 @@ static void g_robot_finalize(GObject *object)
 	parent_class->finalize(object);
 }
 
+void
+g_robot_stats_copy(GRobot *self, GRobot_stats *stats)
+{
+  // TODO: modify grobot to record in this way internally, then use memory copy functions to do this.
+
+  stats->x = self->x;
+  stats->y = self->y;
+  stats->dir = self->dir;
+  stats->score = self->score;
+  stats->energy = self->energy;
+  stats->shields = self->shields;
+  stats->shots = self->shots;
+  stats->units = self->units;
+}
+
+static gboolean
+g_robot_stats_update(GRobot *self,
+		     gchar *status_message,
+		     gint num_args,
+		     ...)
+{
+  g_return_val_if_fail(num_args % 2 == 0, FALSE);
+
+  GRobot_change *change;
+  change = g_malloc(sizeof(GRobot_change));
+  g_strlcpy(change->status_message, status_message, ROBOT_STATUS_MESSAGE_LEN);
+  g_robot_stats_copy(self, &(change->before_change));
+
+  va_list       intArgumentPointer;
+  va_start( intArgumentPointer, num_args );
+  gint arg_stat;
+  gint arg_value;
+  for(gint i = 0; i < (num_args / 2); i++ )
+    {
+      arg_stat = va_arg(intArgumentPointer, int);
+      arg_value = va_arg(intArgumentPointer, int);
+
+      switch (arg_stat)
+	{
+	case ARG_POS_X:
+	  self->x = arg_value;
+	  break;
+	case ARG_POS_Y:
+	  self->y = arg_value;
+	  break;
+	case ARG_DIRECTION:
+	  self->dir = arg_value;
+	  break;
+	case ARG_SCORE:
+	  self->score = arg_value;
+	  break;
+	case ARG_ENERGY:
+	  self->energy = arg_value;
+	  break;
+	case ARG_SHIELDS:
+	  self->shields = arg_value;
+	  break;
+	case ARG_SHOTS:
+	  self->shots = arg_value;
+	  break;
+	case ARG_UNITS:
+	  self->units = arg_value;
+	  break;
+	default:
+	  g_critical("g_robot_stats_update: Unknown stat type: %d; value: %d", arg_stat, arg_value);
+	}
+      arg_stat = 0;
+    }
+
+  va_end( intArgumentPointer );
+  g_robot_stats_copy(self, &(change->after_change));
+  g_signal_emit(self, g_robot_signals[STATS_UPDATE], 0, change);
+
+  if(self->energy < 1 || self->shields < 1)
+    g_signal_emit(self, g_robot_signals[DEATH], 0);
+
+  return TRUE;
+}
+
 void g_robot_turn(GRobot *robot, gint num_turns)
 {
-	gint i;
-	gint incr;
+  g_return_if_fail(G_IS_ROBOT(robot));
 
-	/* turn left or right? */
-
-	incr = sign(num_turns);
-
-	for (i = 0; i < abs(num_turns); i++)
-	{
-		robot->dir += incr;
-
-		if (robot->dir > 3)
-		{
-			robot->dir = 0;
-		}
-
-		else if (robot->dir < 0)
-		{
-			robot->dir = 3;
-		}
-
-		/* animate the robot */
-		ui_arena_move_robot(robot->ui, robot->x, robot->y, robot->x,
-			robot->y, robot->dir, robot->energy,
-			robot->score, robot->shields);
-
-		robot->energy -= 2;
-
-		if (robot->energy < 1)
-		{
-			g_signal_emit(robot, g_robot_signals[DEATH], 0);
-		}
-	}							/* for */
+  g_robot_stats_update(robot, "robot-turn", 4,
+		       ARG_DIRECTION, (robot->dir + num_turns) % 4,
+		       ARG_ENERGY, robot->energy - (1 * abs(num_turns)));
 }
 
 gboolean g_robot_move(GRobot *robot, gint steps)
 {
-	gint x_to, y_to;
-	gint dx = 0, dy = 0;
-	gint i;
+  g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
+  g_return_val_if_fail(robot->map != NULL, FALSE);
 
-	g_return_val_if_fail(robot->ui != NULL && robot->map != NULL, FALSE);
+  if(steps == 0)
+    return TRUE;
 
-	/* determine changes to x,y */
+  gboolean retval = FALSE;
+  gint x_to, y_to;
+  gint dx = 0, dy = 0;
 
-	switch (robot->dir)
-	{
-	case NORTH:				/* N */
-		dx = 0;
-		dy = -1 * sign(steps);
-		break;
-	case EAST:					/* E */
-		dx = sign(steps);
-		dy = 0;
-		break;
-	case SOUTH:				/* S */
-		dx = 0;
-		dy = sign(steps);
-		break;
-	case WEST:					/* W */
-		dx = -1 * sign(steps);
-		dy = 0;
-		break;
-	}
+  /* determine changes to x,y */
 
-	/* Move the robot */
-	/* Arguably this should use energy even if steps=0, but it doesn't... */
+  switch (robot->dir)
+    {
+    case NORTH:				/* N */
+      dx = 0;
+      dy = -1 * sign(steps);
+      break;
+    case EAST:					/* E */
+      dx = sign(steps);
+      dy = 0;
+      break;
+    case SOUTH:				/* S */
+      dx = 0;
+      dy = sign(steps);
+      break;
+    case WEST:					/* W */
+      dx = -1 * sign(steps);
+      dy = 0;
+      break;
+    }
 
-	for (i = 0; i < abs(steps); i++)
-	{
-		/* check for a space */
+  /* Move the robot */
+  /* Arguably this should use energy even if steps=0, but it doesn't... */
 
-		x_to = robot->x + dx;
-		y_to = robot->y + dy;
+  /* check for a space */
+  x_to = robot->x + dx;
+  y_to = robot->y + dy;
 
-		/* no matter what, this took energy */
+  gint energy_delta = 0;
+  gint shields_delta = 0;
+  /* no matter what, this took energy */
+  energy_delta = energy_delta - 2;
 
-		robot->energy -= 2;
+  switch (map_get_loc(robot->map, x_to, y_to))
+    {
+    case SPACE:
+      /* move the robot there */
+      map_set_loc(robot->map, robot->x, robot->y, SPACE);
+      map_set_loc(robot->map, x_to, y_to, ROBOT);
+      robot->x = x_to;
+      robot->y = y_to;
+      retval = TRUE;
+      break;
+    case BADDIE:
+      /* Damage */
+      shields_delta = shields_delta - 10;
+      break;
+    case WALL:
+      /* less damage */
+      shields_delta = shields_delta - 2;
+      break;
+    default:
+      /* even less damage */
+      shields_delta = shields_delta - 1;
+      break;
+    }
 
-		switch (map_get_loc(robot->map, x_to, y_to))
-		{
-		case SPACE:
-			/* move the robot there */
-			map_set_loc(robot->map, robot->x, robot->y, SPACE);
-			map_set_loc(robot->map, x_to, y_to, ROBOT);
+  // TODO: Emit a move signal so the move animation can be used instead of just map-update
 
-			break;
+  g_robot_stats_update(robot, "robot-move", 6,
+		       ARG_ENERGY, robot->energy + energy_delta,
+		       ARG_SHIELDS, robot->shields + shields_delta,
+		       ARG_UNITS, robot->units + 1);
 
-		case BADDIE:
-			/* Damage */
-			robot->shields -= 10;
+  if(!retval) // Bail out if we failed
+    return(retval);
 
-			x_to = robot->x;
-			y_to = robot->y;
-
-			break;
-
-		case WALL:
-			/* less damage */
-			robot->shields -= 2;
-
-			x_to = robot->x;
-			y_to = robot->y;
-
-			break;
-
-		default:
-			/* even less damage */
-			robot->shields -= 1;
-
-			x_to = robot->x;
-			y_to = robot->y;
-
-			break;
-		}
-
-		/* Animate/update the robot/arena/status regardless of
-		   whether the movement-attempt succeeded:
-		*/
-		ui_arena_move_robot(robot->ui, robot->x, robot->y, x_to, y_to,
-			robot->dir, robot->energy, robot->score, robot->shields);
-
-		if (robot->energy < 1 || robot->shields < 1)
-		{
-			g_signal_emit(robot, g_robot_signals[DEATH], 0);
-		}
-
-		if (x_to == robot->x && y_to == robot->y) {
-			/* NOTE: by returning here, we charge only 1 hit
-			   against energy and shields, regardless of
-			   how many spaces the robot was attempting to go....
-			*/
-			return FALSE;
-		}
-
-		robot->x = x_to;
-		robot->y = y_to;
-		robot->units++;
-	}							/* for */
-
-	return TRUE;
+  // take more steps
+  return(g_robot_move(robot, steps - 1));
 }
 
 gboolean g_robot_smell(GRobot *robot, gchar *str)
 {
-	gint th;
-	gint i, j;
+  g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
+  g_return_val_if_fail(robot->map != NULL, FALSE);
 
-	g_return_val_if_fail(robot->ui != NULL && robot->map != NULL, FALSE);
+  gboolean retval = FALSE;
+  gint th;
+  gint i, j;
 
-	th = what_thing(str);
+  th = what_thing(str);
 
-	/* no matter what, this took energy */
-
-	if (--robot->energy < 1)
+  /* Smell for the thing */
+  for (i = robot->x - 1; i <= robot->x + 1; i++)
+    {
+      for (j = robot->y - 1; j <= robot->y + 1; j++)
 	{
-		g_signal_emit(robot, g_robot_signals[DEATH], 0);
-	}
+	  if (!(i == robot->x && j == robot->y)
+	      && map_get_loc(robot->map, i, j) == th)
+	    {
+	      /* Found it */
+	      retval = TRUE;
+	    }
+	} /* for j */
+    } /* for i */
 
-	ui_arena_robot_smell(robot->ui, robot->x, robot->y, robot->dir,
-		robot->energy, robot->score, robot->shields,
-		str);
+  g_robot_stats_update(robot, "robot-smell", 2,
+		       ARG_ENERGY, robot->energy - 1);
 
-	/* Smell for the thing */
-
-	for (i = robot->x - 1; i <= robot->x + 1; i++)
-	{
-		for (j = robot->y - 1; j <= robot->y + 1; j++)
-		{
-			if (!(i == robot->x && j == robot->y)
-				&& map_get_loc(robot->map, i, j) == th)
-			{
-				/* Found it */
-				return TRUE;
-			}
-		}						/* for */
-	}							/* for */
-
-	/* Failed to find it */
-
-	return FALSE;
+  return retval;
 }
 
 gboolean g_robot_feel(GRobot *robot, gchar *str)
 {
-	gint th;
-	gint x_to, y_to;
-	gint dx = 0, dy = 0;
+  g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
+  g_return_val_if_fail(robot->map != NULL, FALSE);
 
-	g_return_val_if_fail(robot->ui != NULL && robot->map != NULL, FALSE);
+  gboolean retval = FALSE;
 
-	th = what_thing(str);
+  gint th;
+  gint x_to, y_to;
+  gint dx = 0, dy = 0;
 
-	/* determine changes to x,y */
-	switch (robot->dir)
-	{
-	case NORTH:				/* N */
-		dx = 0;
-		dy = -1;
-		break;
-	case EAST:					/* E */
-		dx = 1;
-		dy = 0;
-		break;
-	case SOUTH:				/* S */
-		dx = 0;
-		dy = 1;
-		break;
-	case WEST:					/* W */
-		dx = -1;
-		dy = 0;
-		break;
-	}
+  th = what_thing(str);
 
-	/* no matter what, this took energy */
-	if (--robot->energy < 1)
-	{
-		g_signal_emit(robot, g_robot_signals[DEATH], 0);
-	}
+  /* determine changes to x,y */
+  switch (robot->dir)
+    {
+    case NORTH:				/* N */
+      dx = 0;
+      dy = -1;
+      break;
+    case EAST:					/* E */
+      dx = 1;
+      dy = 0;
+      break;
+    case SOUTH:				/* S */
+      dx = 0;
+      dy = 1;
+      break;
+    case WEST:					/* W */
+      dx = -1;
+      dy = 0;
+      break;
+    }
 
-	/* Feel for the thing */
-	x_to = robot->x + dx;
-	y_to = robot->y + dy;
+  /* Feel for the thing */
+  x_to = robot->x + dx;
+  y_to = robot->y + dy;
 
-	ui_arena_robot_feel(robot->ui, robot->x, robot->y, robot->dir, x_to,
-		y_to, robot->energy, robot->score, robot->shields, str);
+  if (map_get_loc(robot->map, x_to, y_to) == th)
+    {
+      retval = TRUE;
+    }
 
-	if (map_get_loc(robot->map, x_to, y_to) == BADDIE)
-	{
-		/* touching a baddie is hurtful */
-		if (robot->shields < 1)
-		{
-			g_signal_emit(robot, g_robot_signals[DEATH], 0);
-		}
-	}
+  /* touching a baddie is hurtful */
+  gint shields_delta = 0;
+  if (map_get_loc(robot->map, x_to, y_to) == BADDIE)
+    {
+      shields_delta = -10;
+    }
 
-	if (map_get_loc(robot->map, x_to, y_to) == th)
-	{
-		return TRUE;
-	}
+  g_robot_stats_update(robot, "robot-feel", 4,
+		       ARG_ENERGY, robot->energy - 1,
+		       ARG_SHIELDS, robot->shields - shields_delta);
 
-	/* Did not feel it */
-	return FALSE;
+  return retval;
 }
 
 gboolean g_robot_look(GRobot *robot, gchar *str)
 {
-	gint th;
-	gint x_to, y_to;
-	gint dx = 0, dy = 0;
+  g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
+  g_return_val_if_fail(robot->map != NULL, FALSE);
 
-	g_return_val_if_fail(robot->ui != NULL && robot->map != NULL, FALSE);
+  gboolean retval = FALSE;
+  gint th;
+  gint x_to, y_to;
+  gint dx = 0, dy = 0;
 
-	th = what_thing(str);
+  th = what_thing(str);
 
-	/* determine changes to x,y */
-	switch (robot->dir)
-	{
-	case NORTH:
-		dx = 0;
-		dy = -1;
-		break;
-	case EAST:
-		dx = 1;
-		dy = 0;
-		break;
-	case SOUTH:
-		dx = 0;
-		dy = 1;
-		break;
-	case WEST:
-		dx = -1;
-		dy = 0;
-		break;
-	}
+  /* determine changes to x,y */
+  switch (robot->dir)
+    {
+    case NORTH:
+      dx = 0;
+      dy = -1;
+      break;
+    case EAST:
+      dx = 1;
+      dy = 0;
+      break;
+    case SOUTH:
+      dx = 0;
+      dy = 1;
+      break;
+    case WEST:
+      dx = -1;
+      dy = 0;
+      break;
+    }
 
-	/* no matter what, this took energy */
-	if (--robot->energy < 1)
-	{
-		g_signal_emit(robot, g_robot_signals[DEATH], 0);
-	}
+  /* Look for the thing */
+  x_to = robot->x + dx;
+  y_to = robot->y + dy;
 
-	/* Look for the thing */
-	x_to = robot->x + dx;
-	y_to = robot->y + dy;
+  while (map_get_loc(robot->map, x_to, y_to) == SPACE)
+    {
+      /* move the focus */
+      x_to += dx;
+      y_to += dy;
+    }
 
-	ui_arena_robot_look(robot->ui, robot->x, robot->y, robot->dir, x_to,
-		y_to, robot->energy, robot->score, robot->shields, str);
+  /* Outside the loop, we have found something */
+  if (map_get_loc(robot->map, x_to, y_to) == th)
+    {
+      retval = TRUE;
+    }
 
-	while (map_get_loc(robot->map, x_to, y_to) == SPACE)
-	{
-		/* move the focus */
-		x_to += dx;
-		y_to += dy;
-	}
+  g_robot_stats_update(robot, "robot-look", 2,
+		       ARG_ENERGY, robot->energy - 1);
 
-	/* Outside the loop, we have found something */
-	if (map_get_loc(robot->map, x_to, y_to) == th)
-	{
-		return TRUE;
-	}
-
-	/* else, we did not find it */
-	return FALSE;
+  return retval;
 }
 
 gboolean g_robot_grab(GRobot *robot)
 {
-	gint x_to, y_to;
-	gint dx = 0, dy = 0;
+  g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
+  g_return_val_if_fail(robot->map != NULL, FALSE);
 
-	g_return_val_if_fail(robot->ui != NULL && robot->map != NULL, FALSE);
+  gboolean retval = FALSE;
+  const gint grab_energy_cost = 5;
+  const gint food_energy_gain = 15;
+  const gint baddie_shield_cost = 10;
+  const gint prize_score_gain = 1;
+  gint x_to, y_to;
+  gint dx = 0, dy = 0;
 
-	/* determine changes to x,y */
+  /* determine changes to x,y */
 
-	switch (robot->dir)
-	{
-	case NORTH:				/* N */
-		dx = 0;
-		dy = -1;
-		break;
-	case EAST:					/* E */
-		dx = 1;
-		dy = 0;
-		break;
-	case SOUTH:				/* S */
-		dx = 0;
-		dy = 1;
-		break;
-	case WEST:					/* W */
-		dx = -1;
-		dy = 0;
-		break;
-	}
+  switch (robot->dir)
+    {
+    case NORTH:				/* N */
+      dx = 0;
+      dy = -1;
+      break;
+    case EAST:					/* E */
+      dx = 1;
+      dy = 0;
+      break;
+    case SOUTH:				/* S */
+      dx = 0;
+      dy = 1;
+      break;
+    case WEST:					/* W */
+      dx = -1;
+      dy = 0;
+      break;
+    }
 
-	/* Try to grab the thing */
+  /* Try to grab the thing */
 
-	x_to = robot->x + dx;
-	y_to = robot->y + dy;
+  x_to = robot->x + dx;
+  y_to = robot->y + dy;
 
-	robot->energy -= 5;
-	if (robot->energy < 1)
-	{
-		g_signal_emit(robot, g_robot_signals[DEATH], 0);
-	}
+  gint energy_delta = - grab_energy_cost;
+  gint shields_delta = 0;
+  gint score_delta = 0;
 
-	ui_arena_robot_grab(robot->ui, robot->x, robot->y, robot->dir, x_to,
-		y_to, robot->energy, robot->score, robot->shields);
+  switch (map_get_loc(robot->map, x_to, y_to))
+    {
+    case SPACE:
+    case WALL:
+    case ROBOT:
+      retval = FALSE;
+      break;
+    case BADDIE:
+      shields_delta = - baddie_shield_cost;
+      retval = FALSE;
+      break;
+    case FOOD:
+      /* I want the net gain to be +10 */
+      energy_delta = energy_delta + food_energy_gain;
+      retval = TRUE;
+      break;
+    case PRIZE:
+      score_delta = score_delta + prize_score_gain;
+      retval = TRUE;
+      break;
+    }
 
-	/* Did we grab it? */
+  /* only successful grabs get here */
+  if(retval)
+    map_set_loc(robot->map, x_to, y_to, SPACE);
 
-	switch (map_get_loc(robot->map, x_to, y_to))
-	{
-	case SPACE:
-	case WALL:
-	case ROBOT:
-		return FALSE;
-		break;
+  g_robot_stats_update(robot, "robot-grab", 6,
+		       ARG_ENERGY, robot->energy + energy_delta,
+		       ARG_SHIELDS, robot->shields + shields_delta,
+		       ARG_SCORE, robot->score + score_delta);
 
-	case BADDIE:
-		robot->shields -= 10;
-		if (robot->shields < 1)
-		{
-			g_signal_emit(robot, g_robot_signals[DEATH], 0);
-		}
-		return (FALSE);
-
-	case FOOD:
-		/* I want the net gain to be +10 */
-		robot->energy += 15;
-		break;
-
-	case PRIZE:
-		robot->score++;
-		break;
-	}
-
-	/* only successful grabs get here */
-	map_set_loc(robot->map, x_to, y_to, SPACE);
-	ui_arena_add_thing(robot->ui, x_to, y_to, SPACE);
-
-	return TRUE;
+  return retval;
 }
 
 gboolean g_robot_zap(GRobot *robot)
 {
-	gint x_to, y_to;
-	gint dx = 0, dy = 0;
+  g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
+  g_return_val_if_fail(robot->map != NULL, FALSE);
 
-	g_return_val_if_fail(robot->ui != NULL && robot->map != NULL, FALSE);
+  gboolean retval = FALSE;
+  gint x_to, y_to;
+  gint dx = 0, dy = 0;
 
-	/* determine changes to x,y */
+  /* determine changes to x,y */
 
-	switch (robot->dir)
-	{
-	case NORTH:				/* N */
-		dx = 0;
-		dy = -1;
-		break;
-	case EAST:					/* E */
-		dx = 1;
-		dy = 0;
-		break;
-	case SOUTH:				/* S */
-		dx = 0;
-		dy = 1;
-		break;
-	case WEST:					/* W */
-		dx = -1;
-		dy = 0;
-		break;
-	}
+  switch (robot->dir)
+    {
+    case NORTH:				/* N */
+      dx = 0;
+      dy = -1;
+      break;
+    case EAST:					/* E */
+      dx = 1;
+      dy = 0;
+      break;
+    case SOUTH:				/* S */
+      dx = 0;
+      dy = 1;
+      break;
+    case WEST:					/* W */
+      dx = -1;
+      dy = 0;
+      break;
+    }
 
-	/* Try to zap the thing */
+  /* Try to zap the thing */
 
-	x_to = robot->x + dx;
-	y_to = robot->y + dy;
+  x_to = robot->x + dx;
+  y_to = robot->y + dy;
 
-	robot->energy -= 10;
-	if (robot->energy < 1)
-	{
-		g_signal_emit(robot, g_robot_signals[DEATH], 0);
-	}
-	robot->shots++;
-	ui_arena_robot_zap(robot->ui, robot->x, robot->y, robot->dir, x_to,
-		y_to, robot->energy, robot->score, robot->shields);
+  /* Did we destroy it? */
+  switch (map_get_loc(robot->map, x_to, y_to))
+    {
+    case SPACE:
+    case WALL:
+    case ROBOT:				/* what to w/ robots? */
+      retval = FALSE;
+      break;
+    case BADDIE:
+    case FOOD:
+    case PRIZE:
+      retval = TRUE;
+      map_set_loc(robot->map, x_to, y_to, SPACE);
+      break;
+    }
 
-	/* Did we destroy it? */
-	switch (map_get_loc(robot->map, x_to, y_to))
-	{
-	case SPACE:
-	case WALL:
-	case ROBOT:				/* what to w/ robots? */
-		return (FALSE);
-		break;
+  g_robot_stats_update(robot, "robot-zap", 4,
+		       ARG_ENERGY, robot->energy - 10,
+		       ARG_SHOTS, robot->shots + 1);
 
-	case BADDIE:
-	case FOOD:
-	case PRIZE:
-		ui_arena_add_thing(robot->ui, x_to, y_to, SPACE);
-		break;
-	}
-
-	/* only success gets here */
-	map_set_loc(robot->map, x_to, y_to, SPACE);
-	ui_arena_add_thing(robot->ui, x_to, y_to, SPACE);
-
-	return TRUE;
+  return retval;
 }
 
 gboolean g_robot_stop(GRobot *robot)

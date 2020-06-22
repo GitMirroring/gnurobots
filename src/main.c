@@ -39,7 +39,6 @@
 
 /* Globals (share with api.c) */
 GRobot *robot = NULL;		/* The current robot */
-UIArena *arena;
 
 /* void gui_init(); */
 /* void gui_main(); */
@@ -300,8 +299,7 @@ int main(int argc, char **argv)
 
 	g_printf("%s: Initializing robot\n", argv[0]);
 	/* Create a robot Object */
-	robot = g_robot_new(1, 1, EAST, 0, DEFAULT_ENERGY, DEFAULT_SHIELDS, 0, 0,
-		NULL, NULL);
+	robot = g_robot_new(1, 1, EAST, 0, DEFAULT_ENERGY, DEFAULT_SHIELDS, 0, 0, map);
 
 	g_assert(robot != NULL);
 
@@ -313,11 +311,6 @@ int main(int argc, char **argv)
 
 	g_printf("Loading GTK Interface ... Please wait\n\n");
 	ui_gui_init(map);
-	arena = ui_window_get_arena();
-
-	/* Now initialize the rest of the Robot properties */
-	g_object_set(G_OBJECT(robot),
-		"user-interface", G_OBJECT(arena), "map", G_OBJECT(map), NULL);
 
 	g_signal_connect(G_OBJECT(robot), "death", G_CALLBACK(death), NULL);
 

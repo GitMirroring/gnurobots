@@ -149,8 +149,7 @@ void ui_arena_on_map_update(Map *map, gpointer data)
 {
   g_return_if_fail(IS_UI_ARENA(data));
 
-  g_print("ui_arena_on_map_update fired\n");
-  //  ui_arena_draw(UI_ARENA(data));
+  gdk_threads_add_idle(ui_arena_draw, data);
 }
 
 void ui_arena_set_map(UIArena *arena, Map *map)
@@ -243,11 +242,11 @@ static void create_image (UIArena *arena, gchar **data, GdkPixmap **image)
 
 static void put_tile(UIArena *arena, GdkPixmap *image, gint x, gint y)
 {
-  //gdk_threads_enter();
+  //  gdk_threads_enter();
   gdk_draw_drawable(arena->priv->buf,
 		    GTK_WIDGET(arena)->style->fg_gc[GTK_WIDGET_STATE(arena)],
 		    GDK_DRAWABLE(image), 0, 0, x, y, TILE_SIZE, TILE_SIZE);
-  //gdk_threads_leave();
+  //  gdk_threads_leave();
 }
 
 void ui_arena_update_status(UIArena *arena, const gchar *fmt, const gchar *thing,
@@ -299,6 +298,46 @@ void ui_arena_update_status(UIArena *arena, const gchar *fmt, const gchar *thing
 
 	gtk_widget_queue_draw_area(GTK_WIDGET(arena), 0, 0, arena->priv->width,
 		arena->priv->height);
+}
+
+void
+ui_arena_status_update(gpointer data_wrapper[])
+{
+  GRobot_change *change = data_wrapper[1];
+  ui_arena_update_status(UI_ARENA(data_wrapper[0]),
+			 change->status_message,
+			 "TEST-THING",
+			 change->after_change.energy,
+			 change->after_change.score,
+			 change->after_change.shields);
+} 
+
+gint on_robot_update_count = 0;
+void ui_arena_on_stats_update(GRobot *robot, gpointer param, gpointer data)
+{
+  g_return_if_fail(IS_UI_ARENA(data));
+  /* TODO: this check currently won't work because G_IS_ROBOT isn't fully defined in grobot.h
+  g_return_if_fail(G_IS_ROBOT(robot)); */
+
+  on_robot_update_count++;
+
+  gpointer* data_wrapper;
+  data_wrapper = g_malloc(sizeof(gpointer) * 2);
+  data_wrapper[0] = data;
+  data_wrapper[1] = param;
+  
+  gdk_threads_add_idle(ui_arena_status_update, data_wrapper);
+}
+
+void ui_arena_set_robot(UIArena *arena, GRobot *robot)
+{
+  /* TODO: could use this function to place the robot in its initial position */
+  gtk_widget_set_size_request(GTK_WIDGET(arena), arena->priv->width,
+			      arena->priv->height);
+  g_signal_connect(robot,
+		   "robot-stats-update",
+		   G_CALLBACK(ui_arena_on_stats_update),
+		   arena);
 }
 
 /* note that hook_delete_thing(x,y) is the same as

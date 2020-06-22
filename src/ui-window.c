@@ -225,18 +225,13 @@ void ui_gui_main(GRobot *robot)
 {
         gdk_threads_enter();
 	ui_window_postinit();
-
 	/* draw the map */
 	ui_arena_draw(UI_ARENA(arena));
+	ui_arena_set_robot(UI_ARENA(arena), robot);
 	ui_arena_update_status(UI_ARENA(arena),
 			       "Welcome to GNU Robots", NULL,
 	                       robot->energy, robot->score, robot->shields);
 
 	gtk_main();
         gdk_threads_leave();
-}
-
-UIArena* ui_window_get_arena()
-{
-  return UI_ARENA(arena);
 }

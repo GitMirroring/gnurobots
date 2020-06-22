@@ -241,6 +241,7 @@ map_load_stream (Map *self, FILE *stream)
       break;
   }             /* while fgetc */
   self->mass_update = FALSE;
+
   g_signal_emit(self, map_update_signal, 0 /* details */);
 }
 

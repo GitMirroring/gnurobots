@@ -21,7 +21,6 @@
 
 #include <glib-object.h>
 #include <glib.h>
-#include "ui-arena.h"
 #include "map.h"
 
 G_BEGIN_DECLS
@@ -41,6 +40,20 @@ G_BEGIN_DECLS
 typedef struct _GRobot GRobot;
 typedef struct _GRobotClass GRobotClass;
 
+typedef struct _GRobot_stats GRobot_stats;
+typedef struct _GRobot_change GRobot_change;
+
+struct _GRobot_stats {
+  gint      x;
+  gint      y;
+  gint      dir;
+  glong     score;
+  glong     energy;
+  glong     shields;
+  glong     shots;
+  glong     units;
+};
+
 struct _GRobot {
   GObject   object;
 
@@ -53,7 +66,6 @@ struct _GRobot {
   glong     shots;
   glong     units;
 
-  UIArena *ui;
   Map *map;
 };
 
@@ -61,6 +73,13 @@ struct _GRobotClass {
   GObjectClass parent_class;
 
   void (*death) (GRobot *robot);
+};
+
+#define ROBOT_STATUS_MESSAGE_LEN 20
+struct _GRobot_change {
+  gchar status_message[ROBOT_STATUS_MESSAGE_LEN];
+  GRobot_stats before_change;
+  GRobot_stats after_change;
 };
 
 /* some convenient macros */
@@ -76,7 +95,7 @@ GType g_robot_get_type(void) G_GNUC_CONST;
 
 /* Our object functions */
 GRobot* g_robot_new(int x, int y, int dir, long score, long energy,
-        long shield, long units, long shots, UIArena *ui, Map *map);
+        long shield, long units, long shots, Map *map);
 
 void        g_robot_turn            (GRobot *robot, gint num_turns);
 gboolean    g_robot_move            (GRobot *robot, gint steps);

@@ -22,6 +22,7 @@
 #include <gtk/gtk.h>
 
 #include "map.h"
+#include "grobot.h"
 
 G_BEGIN_DECLS
 
@@ -79,6 +80,7 @@ void ui_arena_robot_grab(UIArena *arena, gint x, gint y, gint cdir,
 void ui_arena_robot_look(UIArena *arena, gint x, gint y, gint cdir,
 	gint x_to, gint y_to, glong energy, glong score, glong shields,
 	const gchar *thing);
+void ui_arena_set_robot(UIArena *arena, GRobot *robot);
 
 G_END_DECLS
 
