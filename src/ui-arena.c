@@ -51,23 +51,24 @@ enum
 
 struct _UIArenaPrivate
 {
-	Map *map;
+  Map *map;
+  GRobot *robot;
 
-	GdkPixmap *buf;
-	GdkFont *font;
+  GdkPixmap *buf;
+  GdkFont *font;
 
-	int width;
-	int height;
+  int width;
+  int height;
 
-	GdkPixmap *win_bufi;
-	GdkPixmap *statusbar;
-	GdkPixmap *space;
-	GdkPixmap *food;
-	GdkPixmap *wall;
-	GdkPixmap *prize;
-	GdkPixmap *baddie;
-	GdkPixmap *robotDirs[4];
-	GdkPixmap *robotPix;
+  GdkPixmap *win_bufi;
+  GdkPixmap *statusbar;
+  GdkPixmap *space;
+  GdkPixmap *food;
+  GdkPixmap *wall;
+  GdkPixmap *prize;
+  GdkPixmap *baddie;
+  GdkPixmap *robotDirs[4];
+  GdkPixmap *robotPix;
 };
 
 #define UI_ARENA_GET_PRIVATE(obj) \
@@ -163,6 +164,13 @@ void ui_arena_set_map(UIArena *arena, Map *map)
   gtk_widget_set_size_request(GTK_WIDGET(arena), arena->priv->width,
 			      arena->priv->height);
   g_signal_connect(map, "map-update", G_CALLBACK(ui_arena_on_map_update), arena);
+}
+
+Map *ui_arena_get_map(UIArena *self)
+{
+  g_return_val_if_fail(IS_UI_ARENA(self), NULL);
+  
+  return(self->priv->map);
 }
 
 void ui_arena_draw(UIArena *arena)
@@ -335,6 +343,9 @@ void ui_arena_on_stats_update(GRobot *robot, gpointer param, gpointer data)
 
 void ui_arena_set_robot(UIArena *arena, GRobot *robot)
 {
+  g_return_if_fail(IS_UI_ARENA(arena));
+
+  arena->priv->robot = robot;
   /* TODO: could use this function to place the robot in its initial position */
   gtk_widget_set_size_request(GTK_WIDGET(arena), arena->priv->width,
 			      arena->priv->height);
@@ -342,6 +353,13 @@ void ui_arena_set_robot(UIArena *arena, GRobot *robot)
 		   "robot-stats-update",
 		   G_CALLBACK(ui_arena_on_stats_update),
 		   arena);
+}
+
+GRobot *ui_arena_get_robot(UIArena *arena)
+{
+  g_return_val_if_fail(IS_UI_ARENA(arena), NULL);
+
+  return(arena->priv->robot);
 }
 
 /* note that hook_delete_thing(x,y) is the same as

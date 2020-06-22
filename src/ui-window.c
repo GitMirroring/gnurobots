@@ -55,7 +55,7 @@ static gchar* ui_window_choose_file(GtkWidget *parent, gchar *title, gint num_sh
       if(NULL != shortcuts[i])
 	gtk_file_chooser_add_shortcut_folder(GTK_FILE_CHOOSER (file_chooser), shortcuts[i], NULL);
     }
-    
+
   char *filename = NULL;
   if (gtk_dialog_run (GTK_DIALOG (file_chooser)) == GTK_RESPONSE_ACCEPT)
     {
@@ -68,8 +68,6 @@ static gchar* ui_window_choose_file(GtkWidget *parent, gchar *title, gint num_sh
 
 static void on_ui_window_map_load_file(GtkWidget *widget, gpointer data)
 {
-  g_print("on_ui_window_map_load_file\n");
-
   const gint num_shortcuts = 2;
   gchar **shortcuts = g_malloc(num_shortcuts * sizeof(gchar**));
   shortcuts[0] = getenv(MAPS_PATH_ENV);
@@ -79,7 +77,14 @@ static void on_ui_window_map_load_file(GtkWidget *widget, gpointer data)
 
   g_free(shortcuts);
 
-  g_print("on_ui_window_map_load: %s\n", map_filename);
+  if(NULL != map_filename)
+    {
+      g_print("Loading map: %s\n", map_filename);
+      Map *map = ui_arena_get_map(arena);
+      map_load_filename(map, map_filename);
+      GRobot *robot = ui_arena_get_robot(arena);
+      map_set_loc(map, G_ROBOT_POSITION_X(robot), G_ROBOT_POSITION_Y(robot), ROBOT);
+    }
 }
 
 static void
