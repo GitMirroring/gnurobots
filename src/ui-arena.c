@@ -344,8 +344,9 @@ void ui_arena_on_stats_update(GRobot *robot, gpointer param, gpointer data)
 void ui_arena_set_robot(UIArena *arena, GRobot *robot)
 {
   g_return_if_fail(IS_UI_ARENA(arena));
+  g_return_if_fail(G_IS_ROBOT(robot));
 
-  arena->priv->robot = robot;
+  arena->priv->robot = g_object_ref(robot);
   /* TODO: could use this function to place the robot in its initial position */
   gtk_widget_set_size_request(GTK_WIDGET(arena), arena->priv->width,
 			      arena->priv->height);

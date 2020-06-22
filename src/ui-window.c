@@ -83,7 +83,9 @@ static void on_ui_window_map_load_file(GtkWidget *widget, gpointer data)
       Map *map = ui_arena_get_map(arena);
       map_load_filename(map, map_filename);
       GRobot *robot = ui_arena_get_robot(arena);
-      map_set_loc(map, G_ROBOT_POSITION_X(robot), G_ROBOT_POSITION_Y(robot), ROBOT);
+      if(NULL != robot) {
+	map_set_loc(map, G_ROBOT_POSITION_X(robot), G_ROBOT_POSITION_Y(robot), ROBOT);
+      }
     }
 }
 

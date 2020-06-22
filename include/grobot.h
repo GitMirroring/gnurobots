@@ -97,7 +97,7 @@ GType g_robot_get_type(void) G_GNUC_CONST;
 GRobot* g_robot_new(int x, int y, int dir, long score, long energy,
         long shield, long units, long shots, Map *map);
 
-void        g_robot_turn            (GRobot *robot, gint num_turns);
+gboolean    g_robot_turn            (GRobot *robot, gint num_turns);
 gboolean    g_robot_move            (GRobot *robot, gint steps);
 gboolean    g_robot_smell           (GRobot *robot, gchar *str);
 gboolean    g_robot_feel            (GRobot *robot, gchar *str);
@@ -108,6 +108,7 @@ gboolean    g_robot_stop            (GRobot *robot);
 glong       g_robot_get_shields     (GRobot *robot);
 glong       g_robot_get_energy      (GRobot *robot);
 glong       g_robot_get_score       (GRobot *robot);
+gboolean    g_robot_is_alive        (GRobot *self);
 
 G_END_DECLS
 

@@ -37,9 +37,7 @@ extern GRobot *robot;
 SCM
 api_robot_turn (SCM s_n)
 {
-  g_robot_turn (robot, scm_to_int (s_n));
-
-  return SCM_BOOL (TRUE);
+  return SCM_BOOL (g_robot_turn (robot, scm_to_int (s_n)));
 }
 
 SCM
@@ -144,6 +142,12 @@ api_robot_get_score (void)
   return (scm_from_long (score));
 }
 
+SCM
+api_robot_is_alive (void)
+{
+  return SCM_BOOL (g_robot_is_alive (robot));
+}
+
 /************************************************************************
  * SCM catch_handler (void *data, SCM tag, SCM throw_args);             *
  *                                                                      *
@@ -243,6 +247,7 @@ api_init (void)
   define_gsubr ("robot-get-shields", 0, 0, 0, api_robot_get_shields);
   define_gsubr ("robot-get-energy", 0, 0, 0, api_robot_get_energy);
   define_gsubr ("robot-get-score", 0, 0, 0, api_robot_get_score);
+  define_gsubr ("robot-is-alive?", 0, 0, 0, api_robot_is_alive);
 
   define_gsubr ("stop", 0, 0, 0, api_robot_stop);
   define_gsubr ("quit", 0, 0, 0, api_robot_stop);

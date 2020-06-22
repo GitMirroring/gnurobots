@@ -303,6 +303,14 @@ static void g_robot_finalize(GObject *object)
 	parent_class->finalize(object);
 }
 
+gboolean
+g_robot_is_alive(GRobot *self)
+{
+  g_return_val_if_fail(G_IS_ROBOT(self), FALSE);
+
+  return(self->energy > 0 && self->shields > 0);
+}
+
 void
 g_robot_stats_copy(GRobot *self, GRobot_stats *stats)
 {
@@ -376,19 +384,31 @@ g_robot_stats_update(GRobot *self,
   g_robot_stats_copy(self, &(change->after_change));
   g_signal_emit(self, g_robot_signals[STATS_UPDATE], 0, change);
 
-  if(self->energy < 1 || self->shields < 1)
+  if(!g_robot_is_alive(self))
     g_signal_emit(self, g_robot_signals[DEATH], 0);
 
   return TRUE;
 }
 
-void g_robot_turn(GRobot *robot, gint num_turns)
+gboolean g_robot_turn(GRobot *self, gint num_turns)
 {
-  g_return_if_fail(G_IS_ROBOT(robot));
+  g_return_val_if_fail(G_IS_ROBOT(self), FALSE);
 
-  g_robot_stats_update(robot, "robot-turn", 4,
-		       ARG_DIRECTION, (robot->dir + num_turns) % 4,
-		       ARG_ENERGY, robot->energy - (1 * abs(num_turns)));
+  if(!g_robot_is_alive(self))
+    return FALSE;
+
+  if(num_turns == 0)
+    return TRUE;
+
+  gint turn = 1;
+  if(num_turns < 0)
+    turn = turn * -1;
+
+  g_robot_stats_update(self, "robot-turn", 4,
+		       ARG_DIRECTION, (self->dir + turn) % 4,
+		       ARG_ENERGY, self->energy - 1);
+
+  return(g_robot_turn(self, num_turns - turn));
 }
 
 gboolean g_robot_move(GRobot *robot, gint steps)
@@ -396,6 +416,8 @@ gboolean g_robot_move(GRobot *robot, gint steps)
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
   g_return_val_if_fail(robot->map != NULL, FALSE);
 
+  if(!g_robot_is_alive(robot))
+    return FALSE;
   if(steps == 0)
     return TRUE;
 
@@ -480,6 +502,9 @@ gboolean g_robot_smell(GRobot *robot, gchar *str)
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
   g_return_val_if_fail(robot->map != NULL, FALSE);
 
+  if(!g_robot_is_alive(robot))
+    return FALSE;
+
   gboolean retval = FALSE;
   gint th;
   gint i, j;
@@ -510,6 +535,9 @@ gboolean g_robot_feel(GRobot *robot, gchar *str)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
   g_return_val_if_fail(robot->map != NULL, FALSE);
+
+  if(!g_robot_is_alive(robot))
+    return FALSE;
 
   gboolean retval = FALSE;
 
@@ -568,6 +596,9 @@ gboolean g_robot_look(GRobot *robot, gchar *str)
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
   g_return_val_if_fail(robot->map != NULL, FALSE);
 
+  if(!g_robot_is_alive(robot))
+    return FALSE;
+
   gboolean retval = FALSE;
   gint th;
   gint x_to, y_to;
@@ -623,6 +654,9 @@ gboolean g_robot_grab(GRobot *robot)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
   g_return_val_if_fail(robot->map != NULL, FALSE);
+
+  if(!g_robot_is_alive(robot))
+    return FALSE;
 
   gboolean retval = FALSE;
   const gint grab_energy_cost = 5;
@@ -701,6 +735,9 @@ gboolean g_robot_zap(GRobot *robot)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
   g_return_val_if_fail(robot->map != NULL, FALSE);
+
+  if(!g_robot_is_alive(robot))
+    return FALSE;
 
   gboolean retval = FALSE;
   gint x_to, y_to;
