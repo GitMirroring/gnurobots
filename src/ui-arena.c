@@ -310,7 +310,11 @@ ui_arena_status_update(gpointer data_wrapper[])
 			 change->after_change.energy,
 			 change->after_change.score,
 			 change->after_change.shields);
-} 
+  // Probably only needed for turning right now
+  // TODO: (orientation and position should be owned by MAP so that the map updates handle this)
+  ui_arena_draw(UI_ARENA(data_wrapper[0]));
+  g_free(data_wrapper);
+}
 
 gint on_robot_update_count = 0;
 void ui_arena_on_stats_update(GRobot *robot, gpointer param, gpointer data)
