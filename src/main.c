@@ -40,25 +40,6 @@
 /* Globals (share with api.c) */
 GRobot *robot = NULL;		/* The current robot */
 
-/* void gui_init(); */
-/* void gui_main(); */
-/* gint is_file_readable(const gchar * filename); */
-
-/* static void map_init(gchar *map_file) */
-/* { */
-/* 	g_printf("Map file: %s\n", map_file); */
-
-/* 	/\* ensure the robot is placed properly *\/ */
-/* 	map_put_thing(G_ROBOT_POSITION_Y(robot), */
-/* 		      G_ROBOT_POSITION_X(robot), ROBOT); */
-
-/* 	/\* Now initialize the rest of the Robot properties *\/ */
-/* 	/\* g_object_set(G_OBJECT(robot), *\/ */
-/* 	/\* 	"user-interface", G_OBJECT(arena), "map", G_OBJECT(map), NULL); *\/ */
-
-/* 	g_signal_connect(G_OBJECT(robot), "death", G_CALLBACK(death), NULL); */
-/* } */
-
 /************************************************************************
  * gint is_file_readable (const gchar *filename)                        *
  *                                                                      *
@@ -178,6 +159,8 @@ int main(int argc, char **argv)
 
 	/* Check command line */
 
+	glong robot_energy = DEFAULT_ENERGY;
+	glong robot_shields = DEFAULT_SHIELDS;
 	while ((opt = getopt_long(argc, argv, "Vhf:s:e:p:", long_opts,
 				&flag)) != EOF)
 	{
@@ -217,13 +200,15 @@ int main(int argc, char **argv)
 
 		case 's':
 			/* Set shields */
-			robot->shields = (glong) atol(optarg);
-			break;
+		  g_print("Set shields: %s\n", optarg);
+		  robot_shields = (glong) strtol(optarg, NULL, 10);
+		  break;
 
 		case 'e':
 			/* Set energy */
-			robot->energy = (glong) atol(optarg);
-			break;
+		  g_print("Set energy: %s\n", optarg);
+		  robot_energy = (glong) strtol(optarg, NULL, 10);
+		  break;
 
 		default:
 			/* invalid option */
@@ -299,7 +284,7 @@ int main(int argc, char **argv)
 
 	g_printf("%s: Initializing robot\n", argv[0]);
 	/* Create a robot Object */
-	robot = g_robot_new(1, 1, EAST, 0, DEFAULT_ENERGY, DEFAULT_SHIELDS, 0, 0, map);
+	robot = g_robot_new(1, 1, EAST, 0, robot_energy, robot_shields, 0, 0, map);
 
 	g_assert(robot != NULL);
 
