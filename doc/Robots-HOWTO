@@ -191,6 +191,9 @@ print nothing.
 			       food) then the function returns a true
 			       (`#t') value.
 ---------------------------------------------------------------------
+ robot-is-alive?       0       Returns #t if the robot is able to take
+                               (i.e. both energy and shields are > 0).
+---------------------------------------------------------------------
  robot-stop            0       Exits GNU Robots immediately.
 ---------------------------------------------------------------------
  robot-get-shields     0       Returns the level of the little robot's
