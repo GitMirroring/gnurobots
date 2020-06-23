@@ -32,18 +32,38 @@
 
 extern GRobot *robot;
 
+static gboolean api_move_delay = TRUE;
+
 /* Functions */
+
+SCM
+api_set_move_delay_x (SCM s_b)
+{
+  api_move_delay = scm_is_true(s_b);
+
+  return(SCM_BOOL(scm_is_true(s_b)));
+}
 
 SCM
 api_robot_turn (SCM s_n)
 {
-  return SCM_BOOL (g_robot_turn (robot, scm_to_int (s_n)));
+  gboolean retval = g_robot_turn (robot, scm_to_int (s_n));
+
+  if (api_move_delay)
+    g_usleep(USLEEP_TIME);
+  
+  return SCM_BOOL (retval);
 }
 
 SCM
 api_robot_move (SCM s_n)
 {
-  return SCM_BOOL (g_robot_move (robot, scm_to_int (s_n)));
+  gboolean retval = g_robot_move (robot, scm_to_int (s_n));
+
+  if (api_move_delay)
+    g_usleep(USLEEP_TIME);
+
+  return SCM_BOOL (retval);
 }
 
 SCM
@@ -57,6 +77,9 @@ api_robot_smell (SCM s_th)
   }
   str = scm_to_locale_string (s_th);
   ret = g_robot_smell (robot, str);
+
+  if (api_move_delay)
+    g_usleep(USLEEP_TIME);
 
   return SCM_BOOL (ret);
 }
@@ -73,6 +96,9 @@ api_robot_feel (SCM s_th)
   str = scm_to_locale_string (s_th);
   ret = g_robot_feel (robot, str);
 
+  if (api_move_delay)
+    g_usleep(USLEEP_TIME);
+
   return SCM_BOOL (ret);
 }
 
@@ -88,19 +114,32 @@ api_robot_look (SCM s_th)
   str = scm_to_locale_string (s_th);
   ret = g_robot_look (robot, str);
 
+  if (api_move_delay)
+    g_usleep(USLEEP_TIME);
+
   return SCM_BOOL (ret);
 }
 
 SCM
 api_robot_grab (void)
 {
-  return SCM_BOOL (g_robot_grab (robot));
+  gboolean retval = g_robot_grab (robot);
+
+  if (api_move_delay)
+    g_usleep(USLEEP_TIME);
+
+  return SCM_BOOL (retval);
 }
 
 SCM
 api_robot_zap (void)
 {
-  return SCM_BOOL (g_robot_zap (robot));
+  gboolean retval = g_robot_zap (robot);
+
+  if (api_move_delay)
+    g_usleep(USLEEP_TIME);
+
+  return SCM_BOOL (retval);
 }
 
 SCM
@@ -248,6 +287,7 @@ api_init (void)
   define_gsubr ("robot-get-energy", 0, 0, 0, api_robot_get_energy);
   define_gsubr ("robot-get-score", 0, 0, 0, api_robot_get_score);
   define_gsubr ("robot-is-alive?", 0, 0, 0, api_robot_is_alive);
+  define_gsubr ("robot-set-move-delay!", 1, 0, 0, api_set_move_delay_x);
 
   define_gsubr ("stop", 0, 0, 0, api_robot_stop);
   define_gsubr ("quit", 0, 0, 0, api_robot_stop);

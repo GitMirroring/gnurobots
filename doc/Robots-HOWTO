@@ -204,6 +204,14 @@ print nothing.
 ---------------------------------------------------------------------
  robot-get-score       0       Returns the robot's score (how many
 			       prizes have been picked up.)
+---------------------------------------------------------------------
+ robot-set-move-delay! 0       Sets whether the system will delay 
+			       after the robot takes an action.  This
+			       is useful for keeping track of robot
+			       activity on the GUI.
+			       Defaults to #t (has delay).
+			       Set to #f to turn off the delay (i.e.
+			       to speed the robot up).
 =====================================================================
 
 
