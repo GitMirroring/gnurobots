@@ -15,7 +15,11 @@
 
 ;;; Define a function to grab all prizes
 (define (grab-all-prizes)
-  (do () (not (feel-prize)) (grab-prize)))
+  (cond
+   ((feel-prize)
+    (grab-prize)
+    (grab-all-prizes))
+   (else #f)))
 
 ;;; The program starts here: hunt for all prizes
 
