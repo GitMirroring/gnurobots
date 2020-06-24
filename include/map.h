@@ -53,6 +53,16 @@ struct _MapClass {
   GObjectClass	parent_class;
 };
 
+typedef struct _MapMove MapMove;
+
+struct _MapMove {
+  gchar thing;
+  gint origin_x;
+  gint origin_y;
+  gint dest_x;
+  gint dest_y;
+};
+
 /* Our object methods */
 
 gint map_get_max_x(Map *self);
@@ -61,6 +71,7 @@ gint map_get_max_y(Map *self);
 gboolean map_load_filename(Map *self, const gchar *filename);
 
 gboolean map_set_loc(Map *self, gint x, gint y, gchar thingchar);
+gboolean map_move(Map *self, gint origin_x, gint origin_y, gint dest_x, gint dest_y);
 gchar map_get_loc(Map *self, gint x, gint y);
 gboolean map_init_map(Map *self);
 gchar* map_get_filename(Map *self);

@@ -65,9 +65,6 @@ void ui_arena_update_status(UIArena *arena, const gchar *fmt, const gchar *thing
 	glong energy, glong score, glong shields);
 
 void ui_arena_add_thing(UIArena *arena, gint x, gint y, gint thing);
-void ui_arena_move_robot(UIArena *arena, gint from_x, gint from_y,
-	gint to_x, gint to_y, gint cdir, glong energy, glong score,
-	glong shields);
 void ui_arena_robot_smell(UIArena *arena, gint x, gint y, gint cdir,
 	glong energy, glong score, glong shields, const gchar *thing);
 void ui_arena_robot_zap(UIArena *arena, gint x, gint y, gint cdir,

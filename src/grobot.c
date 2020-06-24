@@ -509,11 +509,12 @@ gboolean g_robot_move(GRobot *robot, gint steps)
     {
     case SPACE:
       /* move the robot there */
-      map_set_loc(robot->map, robot->priv->x, robot->priv->y, SPACE);
-      map_set_loc(robot->map, x_to, y_to, ROBOT);
-      robot->priv->x = x_to;
-      robot->priv->y = y_to;
-      retval = TRUE;
+      retval = map_move(robot->map, robot->priv->x, robot->priv->y, x_to, y_to);
+      if(retval)
+	{
+	  robot->priv->x = x_to;
+	  robot->priv->y = y_to;
+	}
       break;
     case BADDIE:
       /* Damage */

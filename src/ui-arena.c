@@ -43,6 +43,14 @@ extern GRobot *robot;
 
 #define TILE_SIZE	16
 
+enum conn_signals
+{
+	MAP_UPDATE,
+	MAP_MOVE,
+	ROBOT_UPDATE,
+	LAST_CONN_SIGNAL
+};
+
 enum
 {
 	ARG_0,
@@ -69,6 +77,8 @@ struct _UIArenaPrivate
   GdkPixmap *baddie;
   GdkPixmap *robotDirs[4];
   GdkPixmap *robotPix;
+
+  gulong connected_signals[LAST_CONN_SIGNAL];
 };
 
 #define UI_ARENA_GET_PRIVATE(obj) \
@@ -151,19 +161,6 @@ void ui_arena_on_map_update(Map *map, gpointer data)
   g_return_if_fail(IS_UI_ARENA(data));
 
   gdk_threads_add_idle(ui_arena_draw, data);
-}
-
-void ui_arena_set_map(UIArena *arena, Map *map)
-{
-  arena->priv->map = map;
-  gint num_cols = map_get_max_x(arena->priv->map);
-  gint num_rows = map_get_max_y(arena->priv->map);
-  arena->priv->width = num_cols * TILE_SIZE;
-  arena->priv->height = num_rows * TILE_SIZE + 32;
-
-  gtk_widget_set_size_request(GTK_WIDGET(arena), arena->priv->width,
-			      arena->priv->height);
-  g_signal_connect(map, "map-update", G_CALLBACK(ui_arena_on_map_update), arena);
 }
 
 Map *ui_arena_get_map(UIArena *self)
@@ -350,10 +347,11 @@ void ui_arena_set_robot(UIArena *arena, GRobot *robot)
   /* TODO: could use this function to place the robot in its initial position */
   gtk_widget_set_size_request(GTK_WIDGET(arena), arena->priv->width,
 			      arena->priv->height);
-  g_signal_connect(robot,
-		   "robot-stats-update",
-		   G_CALLBACK(ui_arena_on_stats_update),
-		   arena);
+  arena->priv->connected_signals[ROBOT_UPDATE] =
+    g_signal_connect(robot,
+		     "robot-stats-update",
+		     G_CALLBACK(ui_arena_on_stats_update),
+		     arena);
 }
 
 GRobot *ui_arena_get_robot(UIArena *arena)
@@ -406,8 +404,7 @@ void ui_arena_add_thing(UIArena *arena, gint x, gint y, gint thing)
 }
 
 void ui_arena_move_robot(UIArena *arena, gint from_x, gint from_y,
-	gint to_x, gint to_y, gint cdir, glong energy, glong score,
-	glong shields)
+	gint to_x, gint to_y)
 {
 	const static gint movement = TILE_SIZE / 16;
 	guint8 distance = dist(from_x, from_y, to_x, to_y);
@@ -416,10 +413,15 @@ void ui_arena_move_robot(UIArena *arena, gint from_x, gint from_y,
 
 	g_assert(distance <= 1);
 
-	gdk_threads_enter ();
-
-	ui_arena_update_status(arena, "Robot moves..", NULL,
-	                       energy, score, shields);
+	gint cdir = -1;
+	if(from_y - to_y > 0 && from_x - to_x == 0)
+	  cdir = NORTH;
+	else if(from_y - to_y < 0 && from_x - to_x == 0)
+	  cdir = SOUTH;
+	else if(from_y - to_y == 0 && from_x - to_x > 0)
+	  cdir = WEST;
+	else if(from_y - to_y == 0 && from_x - to_x < 0)
+	  cdir = EAST;
 
 	/* Check if robot is moving within a single box */
 	if (distance == 0)
@@ -432,7 +434,6 @@ void ui_arena_move_robot(UIArena *arena, gint from_x, gint from_y,
 		gtk_widget_queue_draw_area(GTK_WIDGET(arena), 0, 0,
 			arena->priv->width,	arena->priv->height);
 
-		gdk_threads_leave ();
 		g_usleep(USLEEP_TIME);
 		return;
 	}
@@ -441,6 +442,7 @@ void ui_arena_move_robot(UIArena *arena, gint from_x, gint from_y,
 	from_y *= TILE_SIZE;
 	tw_y = w_y;
 	tw_x = w_x;
+
 	switch (cdir)
 	{
 	case NORTH:
@@ -491,16 +493,40 @@ void ui_arena_move_robot(UIArena *arena, gint from_x, gint from_y,
 			arena->priv->width,	arena->priv->height);
 		gdk_window_process_all_updates();
 
-		gdk_threads_leave ();
 		g_usleep(USLEEP_TIME / 16);
-		gdk_threads_enter ();
 
 		if (!ok)
 			break;
 	}
+}
 
-	gdk_threads_leave ();
-	g_usleep(USLEEP_TIME);
+void
+ui_arena_map_move_marshall(gpointer data_wrapper[])
+{
+  MapMove *move = data_wrapper[1];
+  ui_arena_move_robot(data_wrapper[0],
+		      move->origin_x,
+		      move->origin_y,
+		      move->dest_x,
+		      move->dest_y);
+
+  g_free(move);
+  g_free(data_wrapper);
+}
+
+gint on_map_move_count = 0;
+void ui_arena_on_map_move(Map *map, gpointer param, gpointer data)
+{
+  g_return_if_fail(IS_UI_ARENA(data));
+
+  on_map_move_count++;
+
+  gpointer* data_wrapper;
+  data_wrapper = g_malloc(sizeof(gpointer) * 2);
+  data_wrapper[0] = data;
+  data_wrapper[1] = g_memdup(param, sizeof(MapMove));
+
+  gdk_threads_add_idle(ui_arena_map_move_marshall, data_wrapper);
 }
 
 /* hooks to animate the robot */
@@ -561,4 +587,18 @@ void ui_arena_robot_look(UIArena *arena, gint x, gint y, gint cdir,
 	gdk_threads_leave ();
 
 	g_usleep(USLEEP_TIME);
+}
+
+void ui_arena_set_map(UIArena *arena, Map *map)
+{
+  arena->priv->map = map;
+  gint num_cols = map_get_max_x(arena->priv->map);
+  gint num_rows = map_get_max_y(arena->priv->map);
+  arena->priv->width = num_cols * TILE_SIZE;
+  arena->priv->height = num_rows * TILE_SIZE + 32;
+
+  gtk_widget_set_size_request(GTK_WIDGET(arena), arena->priv->width,
+			      arena->priv->height);
+  arena->priv->connected_signals[MAP_UPDATE] = g_signal_connect(map, "map-update", G_CALLBACK(ui_arena_on_map_update), arena);
+  arena->priv->connected_signals[MAP_MOVE] = g_signal_connect(map, "map-move",   G_CALLBACK(ui_arena_on_map_move),   arena);
 }

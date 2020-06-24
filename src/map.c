@@ -26,7 +26,14 @@
 
 G_DEFINE_TYPE(Map, map, G_TYPE_OBJECT);
 
-static guint map_update_signal = 0;
+enum
+{
+ MAP_UPDATE,
+ MAP_MOVE,
+ LAST_SIGNAL
+};
+
+static guint map_signals[LAST_SIGNAL] = {0};
 static gboolean map_update_signal_set = FALSE;
 
 static void
@@ -70,7 +77,7 @@ map_class_init (MapClass *klass)
   gobject_class->constructed = map_constructed;
   gobject_class->finalize = map_finalize;
 
-  map_update_signal =
+  map_signals[MAP_UPDATE] =
     g_signal_new("map-update",
 		 G_TYPE_MAP,
 		 G_SIGNAL_ACTION,
@@ -81,6 +88,17 @@ map_class_init (MapClass *klass)
                  G_TYPE_NONE /* return_type */,
                  0     /* n_params */,
                  NULL  /* param_types */);
+  map_signals[MAP_MOVE] =
+    g_signal_new("map-move",
+		 G_TYPE_MAP,
+		 G_SIGNAL_ACTION,
+		 0,
+                 NULL /* accumulator */,
+                 NULL /* accumulator data */,
+                 NULL /* C marshaller */,
+                 G_TYPE_NONE /* return_type */,
+                 1     /* n_params */,
+                 G_TYPE_POINTER  /* param_types */);
   map_update_signal_set = TRUE;
 }
 
@@ -172,7 +190,49 @@ map_set_loc(Map *self, gint x, gint y, gchar thingchar)
     }
 
   if(retval && ! self->mass_update)
-    g_signal_emit(self, map_update_signal, 0 /* details */);
+    g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
+  return(retval);
+}
+
+gboolean
+map_move(Map *self, gint origin_x, gint origin_y, gint dest_x, gint dest_y)
+{
+  g_return_val_if_fail(G_IS_MAP(self), FALSE);
+
+  if(origin_x < 0 || origin_x >= self->max_x ||
+     origin_y < 0 || origin_y >= self->max_y ||
+     dest_x < 0 || dest_x >= self->max_x ||
+     dest_y < 0 || dest_y >= self->max_y)
+    return(FALSE);
+
+  self->mass_update = TRUE;
+  gboolean retval = FALSE;
+  gchar thing = map_get_loc(self, origin_x, origin_y);
+  if(map_set_loc(self, origin_x, origin_y, SPACE))
+    {
+      retval = map_set_loc(self, dest_x, dest_y, thing);
+      if(!retval)
+	{ // If we got here, the first map_set_loc succeeded, but
+	  // we're now not going to be able to complete the move and
+	  // emit a map-move event.  We'll emit the update signal so
+	  // clients can know something happened.
+	  g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
+	}
+    }
+
+  if(retval)
+    {
+      MapMove *move = g_malloc(sizeof(MapMove));
+      move->thing = thing;
+      move->origin_x = origin_x;
+      move->origin_y = origin_y;
+      move->dest_x = dest_x;
+      move->dest_y = dest_y;
+      g_signal_emit(self, map_signals[MAP_MOVE], 0, move);
+      g_free(move); // Assume handlers copy move
+    }
+  self->mass_update = FALSE;
+
   return(retval);
 }
 
@@ -242,7 +302,7 @@ map_load_stream (Map *self, FILE *stream)
   }             /* while fgetc */
   self->mass_update = FALSE;
 
-  g_signal_emit(self, map_update_signal, 0 /* details */);
+  g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
 }
 
 static gboolean map_set_max_x(Map *self, const gint max_x)
