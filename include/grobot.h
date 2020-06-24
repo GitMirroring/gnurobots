@@ -57,14 +57,7 @@ struct _GRobot_stats {
 struct _GRobot {
   GObject   object;
 
-  gint      x;
-  gint      y;
-  gint      dir;
-  glong     score;
-  glong     energy;
-  glong     shields;
-  glong     shots;
-  glong     units;
+  GRobot_stats *priv;
 
   Map *map;
 };
