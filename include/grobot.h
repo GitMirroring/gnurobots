@@ -109,6 +109,7 @@ glong       g_robot_get_shields     (GRobot *robot);
 glong       g_robot_get_energy      (GRobot *robot);
 glong       g_robot_get_score       (GRobot *robot);
 gboolean    g_robot_is_alive        (GRobot *self);
+gint        g_robot_get_dir         (GRobot *self);
 
 G_END_DECLS
 

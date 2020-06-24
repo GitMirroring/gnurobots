@@ -210,7 +210,7 @@ void ui_arena_draw(UIArena *arena)
 					row * TILE_SIZE);
 				break;
 			case ROBOT:
-				put_tile(arena, arena->priv->robotDirs[robot->dir], col * TILE_SIZE,
+				put_tile(arena, arena->priv->robotDirs[g_robot_get_dir(robot)], col * TILE_SIZE,
 					row * TILE_SIZE);
 				break;
 			default:
@@ -392,7 +392,7 @@ void ui_arena_add_thing(UIArena *arena, gint x, gint y, gint thing)
 		put_tile(arena, arena->priv->baddie, w_x, w_y);
 		break;
 	case ROBOT:
-		put_tile(arena, arena->priv->robotDirs[robot->dir], w_x, w_y);
+		put_tile(arena, arena->priv->robotDirs[g_robot_get_dir(robot)], w_x, w_y);
 		break;
 	default:
 		put_tile(arena, arena->priv->wall, w_x, w_y);

@@ -237,7 +237,9 @@ void ui_gui_main(GRobot *robot)
 	ui_arena_set_robot(UI_ARENA(arena), robot);
 	ui_arena_update_status(UI_ARENA(arena),
 			       "Welcome to GNU Robots", NULL,
-	                       robot->energy, robot->score, robot->shields);
+	                       g_robot_get_energy(robot),
+			       g_robot_get_score(robot),
+			       g_robot_get_shields(robot));
 
 	gtk_main();
         gdk_threads_leave();

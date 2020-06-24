@@ -311,6 +311,38 @@ g_robot_is_alive(GRobot *self)
   return(self->energy > 0 && self->shields > 0);
 }
 
+gint
+g_robot_get_dir(GRobot *self)
+{
+  g_return_val_if_fail(G_IS_ROBOT(self), -1);
+
+  return(self->dir);
+}
+
+glong
+g_robot_get_shields(GRobot *self)
+{
+  g_return_val_if_fail(G_IS_ROBOT(self), -999);
+
+  return(self->shields);
+}
+
+glong
+g_robot_get_score(GRobot *self)
+{
+  g_return_val_if_fail(G_IS_ROBOT(self), -999);
+
+  return(self->score);
+}
+
+glong
+g_robot_get_energy(GRobot *self)
+{
+  g_return_val_if_fail(G_IS_ROBOT(self), -999);
+
+  return(self->energy);
+}
+
 void
 g_robot_stats_copy(GRobot *self, GRobot_stats *stats)
 {
