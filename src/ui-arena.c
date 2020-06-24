@@ -306,7 +306,7 @@ void ui_arena_update_status(UIArena *arena, const gchar *fmt, const gchar *thing
 }
 
 void
-ui_arena_status_update(gpointer data_wrapper[])
+ui_arena_update_status_marshal(gpointer data_wrapper[])
 {
   GRobot_change *change = data_wrapper[1];
   ui_arena_update_status(UI_ARENA(data_wrapper[0]),
@@ -334,8 +334,8 @@ void ui_arena_on_stats_update(GRobot *robot, gpointer param, gpointer data)
   data_wrapper = g_malloc(sizeof(gpointer) * 2);
   data_wrapper[0] = data;
   data_wrapper[1] = param;
-  
-  gdk_threads_add_idle(ui_arena_status_update, data_wrapper);
+
+  gdk_threads_add_idle(ui_arena_update_status_marshal, data_wrapper);
 }
 
 void ui_arena_set_robot(UIArena *arena, GRobot *robot)
@@ -501,7 +501,7 @@ void ui_arena_move_robot(UIArena *arena, gint from_x, gint from_y,
 }
 
 void
-ui_arena_map_move_marshall(gpointer data_wrapper[])
+ui_arena_move_robot_marshal(gpointer data_wrapper[])
 {
   MapMove *move = data_wrapper[1];
   ui_arena_move_robot(data_wrapper[0],
@@ -526,7 +526,7 @@ void ui_arena_on_map_move(Map *map, gpointer param, gpointer data)
   data_wrapper[0] = data;
   data_wrapper[1] = g_memdup(param, sizeof(MapMove));
 
-  gdk_threads_add_idle(ui_arena_map_move_marshall, data_wrapper);
+  gdk_threads_add_idle(ui_arena_move_robot_marshal, data_wrapper);
 }
 
 /* hooks to animate the robot */
