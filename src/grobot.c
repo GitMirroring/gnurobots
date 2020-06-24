@@ -404,8 +404,20 @@ gboolean g_robot_turn(GRobot *self, gint num_turns)
   if(num_turns < 0)
     turn = turn * -1;
 
+  gint new_dir;
+  if (num_turns < 0)
+    {
+      /* Turning 1 counter-clockwise way is equivalent to 3 turns clockwise */
+      new_dir = (self->dir + 3) % 4; 
+    }
+  else
+    {
+      new_dir = (self->dir + 1) % 4; 
+    }
+  g_assert(new_dir >= 0 && new_dir < 4);
+
   g_robot_stats_update(self, "robot-turn", 4,
-		       ARG_DIRECTION, (self->dir + turn) % 4,
+		       ARG_DIRECTION, new_dir,
 		       ARG_ENERGY, self->energy - 1);
 
   return(g_robot_turn(self, num_turns - turn));
