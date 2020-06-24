@@ -290,8 +290,8 @@ int main(int argc, char **argv)
 
 	/* ensure the robot is placed properly */
 	map_set_loc(map,
-		    G_ROBOT_POSITION_X(robot),
-		    G_ROBOT_POSITION_Y(robot),
+		    g_robot_get_position_x(robot),
+		    g_robot_get_position_y(robot),
 		    ROBOT);
 
 	g_printf("Loading GTK Interface ... Please wait\n\n");

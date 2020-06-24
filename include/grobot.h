@@ -82,10 +82,6 @@ struct _GRobot_change {
   GRobot_stats after_change;
 };
 
-/* some convenient macros */
-#define G_ROBOT_POSITION_X(robot)   ((robot)->x)
-#define G_ROBOT_POSITION_Y(robot)   ((robot)->y)
-
 /* this is a little weird, but 0 case doesn't actually matter
    given how the code in grobot.c uses this macro... */
 #define sign(x)                     (x ? x/abs(x) : 0)
@@ -110,6 +106,8 @@ glong       g_robot_get_energy      (GRobot *robot);
 glong       g_robot_get_score       (GRobot *robot);
 gboolean    g_robot_is_alive        (GRobot *self);
 gint        g_robot_get_dir         (GRobot *self);
+gint        g_robot_get_position_x  (GRobot *self);
+gint        g_robot_get_position_y  (GRobot *self);
 
 G_END_DECLS
 

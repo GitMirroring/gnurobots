@@ -319,6 +319,22 @@ g_robot_get_dir(GRobot *self)
   return(self->dir);
 }
 
+gint
+g_robot_get_position_x(GRobot *self)
+{
+  g_return_val_if_fail(G_IS_ROBOT(self), -1);
+
+  return(self->x);
+}
+
+gint
+g_robot_get_position_y(GRobot *self)
+{
+  g_return_val_if_fail(G_IS_ROBOT(self), -1);
+
+  return(self->y);
+}
+
 glong
 g_robot_get_shields(GRobot *self)
 {
