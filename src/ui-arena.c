@@ -50,12 +50,6 @@ enum conn_signals
 	LAST_CONN_SIGNAL
 };
 
-enum
-{
-	ARG_0,
-	ARG_MAP
-};
-
 struct _UIArenaPrivate
 {
   Map *map;
@@ -184,7 +178,7 @@ ui_arena_on_map_update(Map *map, gpointer data)
 {
   g_return_if_fail(IS_UI_ARENA(data));
 
-  gdk_threads_add_idle(ui_arena_draw, data);
+  gdk_threads_add_idle(G_SOURCE_FUNC(ui_arena_draw), data);
 }
 
 Map *
@@ -282,7 +276,7 @@ ui_arena_on_stats_update(GRobot *robot, gpointer param, gpointer data)
   data_wrapper[0] = data;
   data_wrapper[1] = g_memdup(param, sizeof(GRobot_change));
 
-  gdk_threads_add_idle(ui_arena_update_status_unmarshal, data_wrapper);
+  gdk_threads_add_idle(G_SOURCE_FUNC(ui_arena_update_status_unmarshal), data_wrapper);
 }
 
 void
@@ -474,7 +468,7 @@ void ui_arena_on_map_move(Map *map, gpointer param, gpointer data)
   data_wrapper[0] = data;
   data_wrapper[1] = g_memdup(param, sizeof(MapMove));
 
-  gdk_threads_add_idle(ui_arena_move_robot_marshal, data_wrapper);
+  gdk_threads_add_idle(G_SOURCE_FUNC(ui_arena_move_robot_marshal), data_wrapper);
 }
 
 void ui_arena_set_map(UIArena *arena, Map *map)
