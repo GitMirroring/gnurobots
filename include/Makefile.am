@@ -24,4 +24,5 @@ EXTRA_DIST = \
  ui-window.h \
  ui-window-private.h \
  ui-arena.h \
- ui-cmdwin.h
+ ui-cmdwin.h \
+ ui-status.h

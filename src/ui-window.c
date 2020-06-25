@@ -19,6 +19,7 @@
 #include "ui-window.h"
 #include "ui-cmdwin.h"
 #include "ui-arena.h"
+#include "ui-status.h"
 
 #include "grobot.h"
 #include "map.h"
@@ -30,6 +31,7 @@
 
 static GtkWidget *mainwin;
 static GtkWidget *menubar;
+static GtkWidget *statustab;
 static GtkWidget *cmdwin;
 static GtkWidget *arena;
 
@@ -188,6 +190,7 @@ static void ui_window_init(Map *map)
   /* ^so that's needed before guile can start... */
 
   arena = GTK_WIDGET(ui_arena_new());
+  statustab = ui_status_new();
   ui_arena_set_map(UI_ARENA(arena), map);
 
   //  ui_choose_file(self, "Select Map File");
@@ -202,12 +205,14 @@ static void ui_window_postinit()
 	/* TODO: Add menu first etc */
 	gtk_box_pack_start(GTK_BOX(vbox), menubar, TRUE, TRUE, 0);
 	gtk_box_pack_start(GTK_BOX(vbox), arena, TRUE, TRUE, 0);
+	gtk_box_pack_start(GTK_BOX(vbox), statustab, TRUE, TRUE, 0);
 	gtk_box_pack_start(GTK_BOX(vbox), cmdwin, TRUE, TRUE, 0);
 
 	gtk_container_add(GTK_CONTAINER(mainwin), vbox);
 
 	gtk_widget_show(menubar);
 	gtk_widget_show(cmdwin);
+	gtk_widget_show(statustab);
 	gtk_widget_show(arena);
 	gtk_widget_show(vbox);
 	gtk_widget_show(mainwin);
@@ -240,7 +245,7 @@ void ui_gui_main(GRobot *robot)
 	                       g_robot_get_energy(robot),
 			       g_robot_get_score(robot),
 			       g_robot_get_shields(robot));
-
+	ui_status_set_robot(UI_STATUS(statustab), robot);
 	gtk_main();
         gdk_threads_leave();
 }

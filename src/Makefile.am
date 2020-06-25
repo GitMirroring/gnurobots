@@ -28,6 +28,6 @@ AM_CFLAGS = -Wall \
    	-DSCRIPTS_PATH=\"$(schemedir)\"
 
 gnurobots_SOURCES = main.c api.c map.c grobot.c \
-	ui-window.c ui-cmdwin.c ui-arena.c
+	ui-window.c ui-cmdwin.c ui-arena.c ui-status.c
 gnurobots_LDFLAGS = $(GUILE_LDFLAGS) $(GTHREAD2_LIBS) \
 	$(GTK2_LIBS) $(VTE_LIBS) -lutil
