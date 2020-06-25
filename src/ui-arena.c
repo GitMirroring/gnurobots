@@ -270,7 +270,6 @@ ui_arena_update_status_unmarshal(gpointer data_wrapper[])
   g_free(data_wrapper);
 }
 
-static gint on_robot_update_count = 0;
 void
 ui_arena_on_stats_update(GRobot *robot, gpointer param, gpointer data)
 {
@@ -278,12 +277,10 @@ ui_arena_on_stats_update(GRobot *robot, gpointer param, gpointer data)
   /* TODO: this check currently won't work because G_IS_ROBOT isn't fully defined in grobot.h
   g_return_if_fail(G_IS_ROBOT(robot)); */
 
-  on_robot_update_count++;
-
   gpointer* data_wrapper;
   data_wrapper = g_malloc(sizeof(gpointer) * 2);
   data_wrapper[0] = data;
-  data_wrapper[1] = param;
+  data_wrapper[1] = g_memdup(param, sizeof(GRobot_change));
 
   gdk_threads_add_idle(ui_arena_update_status_unmarshal, data_wrapper);
 }

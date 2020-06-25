@@ -27,14 +27,14 @@
 
 G_DEFINE_TYPE(GRobot, g_robot, G_TYPE_OBJECT)
 
-enum
+enum robot_signals
 {
  DEATH,
  STATS_UPDATE,
  LAST_SIGNAL
 };
 
-enum
+enum robot_stats
 {
 	ARG_0,
 	ARG_POS_X,
@@ -428,6 +428,7 @@ g_robot_stats_update(GRobot *self,
 
   if(!g_robot_is_alive(self))
     g_signal_emit(self, g_robot_signals[DEATH], 0);
+  g_free(change);
 
   return TRUE;
 }
