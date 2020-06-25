@@ -47,6 +47,7 @@ struct _GRobot_stats {
   gint      x;
   gint      y;
   gint      dir;
+  glong     turn;
   glong     score;
   glong     energy;
   glong     shields;
@@ -94,14 +95,17 @@ gboolean    g_robot_look            (GRobot *robot, gchar *str);
 gboolean    g_robot_grab            (GRobot *robot);
 gboolean    g_robot_zap             (GRobot *robot);
 gboolean    g_robot_stop            (GRobot *robot);
+
+glong       g_robot_get_turn        (GRobot *robot);
 glong       g_robot_get_shields     (GRobot *robot);
 glong       g_robot_get_energy      (GRobot *robot);
 glong       g_robot_get_score       (GRobot *robot);
 glong       g_robot_get_shots       (GRobot *self);
-gboolean    g_robot_is_alive        (GRobot *self);
 gint        g_robot_get_dir         (GRobot *self);
 gint        g_robot_get_position_x  (GRobot *self);
 gint        g_robot_get_position_y  (GRobot *self);
+
+gboolean    g_robot_is_alive        (GRobot *self);
 
 G_END_DECLS
 

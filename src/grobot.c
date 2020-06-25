@@ -70,7 +70,7 @@ static gint what_thing(const gchar *th);
 
 static void g_robot_init(GRobot *robot)
 {
-  robot->priv = g_malloc(sizeof(GRobot_stats));
+  robot->priv = g_malloc0(sizeof(GRobot_stats));
 }
 
 static void g_robot_class_init(GRobotClass *klass)
@@ -337,6 +337,14 @@ g_robot_get_position_y(GRobot *self)
 }
 
 glong
+g_robot_get_turn(GRobot *self)
+{
+  g_return_val_if_fail(G_IS_ROBOT(self), -999);
+
+  return(self->priv->turn);
+}
+
+glong
 g_robot_get_shields(GRobot *self)
 {
   g_return_val_if_fail(G_IS_ROBOT(self), -999);
@@ -375,6 +383,9 @@ g_robot_stats_update(GRobot *self,
 		     ...)
 {
   g_return_val_if_fail(num_args % 2 == 0, FALSE);
+
+  /* Always update turn. */
+  self->priv->turn = self->priv->turn + 1;
 
   GRobot_change *change;
   change = g_malloc(sizeof(GRobot_change));

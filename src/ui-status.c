@@ -88,7 +88,7 @@ ui_status_update_status(UIStatus *self, GRobot_change *change)
       switch(i)
 	{
 	case TURN:
-	  value = "0"; /* TODO: when grobot can do this, fill in this data */
+	  value = g_strdup_printf("%ld", change->after_change.turn);
 	  break;
 	case ACTION:
 	  value = change->status_message;
@@ -159,7 +159,7 @@ ui_status_set_robot(UIStatus *self, GRobot *robot)
       switch(i)
 	{
 	case TURN:
-	  value = "0"; /* TODO: when grobot can do this, fill in this data */
+	  value = g_strdup_printf("%ld", g_robot_get_turn(robot));
 	  break;
 	case ACTION:
 	  value = "Startup";
