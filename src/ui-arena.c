@@ -86,15 +86,40 @@ static gboolean ui_arena_expose(GtkWidget *widget, GdkEventExpose *event,
 	UIArena *arena);
 static gboolean ui_arena_configure(GtkWidget *widget,
 	GdkEventConfigure *event, UIArena *arena);
-static void create_image (UIArena *arena, gchar **data, GdkPixmap **image);
 static void put_tile(UIArena *arena, GdkPixmap *image, gint x, gint y);
 
-GtkWidget *ui_arena_new()
+GtkWidget *
+ui_arena_new()
 {
 	return GTK_WIDGET(g_object_new(UI_TYPE_ARENA, NULL));
 }
 
-static void ui_arena_init(UIArena *arena)
+static void
+ui_arena_create_image (UIArena *arena, gchar **data, GdkPixmap **image)
+{
+	*image = gdk_pixmap_create_from_xpm_d(GDK_DRAWABLE(arena->priv->buf),
+		NULL, NULL, data);
+	if (*image == NULL)
+		g_fprintf (stderr, "Cannot create image from xpm\n");
+}
+
+static void
+ui_arena_load_images(UIArena *self)
+{
+	ui_arena_create_image(self, space_xpm, &self->priv->space);
+	ui_arena_create_image(self, food_xpm, &self->priv->food);
+	ui_arena_create_image(self, wall_xpm, &self->priv->wall);
+	ui_arena_create_image(self, prize_xpm, &self->priv->prize);
+	ui_arena_create_image(self, baddie_xpm, &self->priv->baddie);
+	ui_arena_create_image(self, robot_north_xpm, &self->priv->robotDirs[0]);
+	ui_arena_create_image(self, robot_east_xpm, &self->priv->robotDirs[1]);
+	ui_arena_create_image(self, robot_south_xpm, &self->priv->robotDirs[2]);
+	ui_arena_create_image(self, robot_west_xpm, &self->priv->robotDirs[3]);
+	ui_arena_create_image(self, robot_xpm, &self->priv->robotPix);
+}
+
+static void
+ui_arena_init(UIArena *arena)
 {
 	arena->priv = UI_ARENA_GET_PRIVATE(arena);
 
@@ -112,16 +137,19 @@ static void ui_arena_init(UIArena *arena)
 
 	gtk_widget_set_events(GTK_WIDGET(arena),
 		GDK_EXPOSURE_MASK | GDK_BUTTON_PRESS_MASK);
+
+	/* ui_arena_load_images(arena); */
 }
 
-static void ui_arena_class_init(UIArenaClass *klass)
+static void
+ui_arena_class_init(UIArenaClass *klass)
 {
 	g_type_class_add_private(G_OBJECT_CLASS(klass),
 		sizeof(UIArenaPrivate));
 }
 
-static gboolean ui_arena_expose(GtkWidget *widget, GdkEventExpose *event,
-	UIArena *arena)
+static gboolean
+ui_arena_expose(GtkWidget *widget, GdkEventExpose *event, UIArena *arena)
 {
 	gdk_draw_drawable(widget->window,
 		widget->style->fg_gc[GTK_WIDGET_STATE(widget)], arena->priv->buf,
@@ -135,8 +163,8 @@ static gboolean ui_arena_expose(GtkWidget *widget, GdkEventExpose *event,
 	return FALSE;
 }
 
-static gboolean ui_arena_configure(GtkWidget *widget,
-	GdkEventConfigure *event, UIArena *arena)
+static gboolean
+ui_arena_configure(GtkWidget *widget, GdkEventConfigure *event, UIArena *arena)
 {
 	if(arena->priv->buf)
 		g_object_unref(arena->priv->buf);
@@ -147,24 +175,28 @@ static gboolean ui_arena_configure(GtkWidget *widget,
 	gdk_draw_rectangle(arena->priv->buf, widget->style->white_gc, TRUE,
 		0, 0, widget->allocation.width, widget->allocation.height);
 
+	ui_arena_load_images(arena);
 	return TRUE;
 }
 
-void ui_arena_on_map_update(Map *map, gpointer data)
+static void
+ui_arena_on_map_update(Map *map, gpointer data)
 {
   g_return_if_fail(IS_UI_ARENA(data));
 
   gdk_threads_add_idle(ui_arena_draw, data);
 }
 
-Map *ui_arena_get_map(UIArena *self)
+Map *
+ui_arena_get_map(UIArena *self)
 {
   g_return_val_if_fail(IS_UI_ARENA(self), NULL);
   
   return(self->priv->map);
 }
 
-void ui_arena_draw(UIArena *arena)
+void
+ui_arena_draw(UIArena *arena)
 {
 	gint col, row;
 
@@ -214,28 +246,6 @@ void ui_arena_draw(UIArena *arena)
 
 	gtk_widget_queue_draw_area(GTK_WIDGET(arena), 0, 0, arena->priv->width,
 		arena->priv->height);
-}
-
-void ui_arena_postinit(UIArena *arena)
-{
-	create_image(arena, space_xpm, &arena->priv->space);
-	create_image(arena, food_xpm, &arena->priv->food);
-	create_image(arena, wall_xpm, &arena->priv->wall);
-	create_image(arena, prize_xpm, &arena->priv->prize);
-	create_image(arena, baddie_xpm, &arena->priv->baddie);
-	create_image(arena, robot_north_xpm, &arena->priv->robotDirs[0]);
-	create_image(arena, robot_east_xpm, &arena->priv->robotDirs[1]);
-	create_image(arena, robot_south_xpm, &arena->priv->robotDirs[2]);
-	create_image(arena, robot_west_xpm, &arena->priv->robotDirs[3]);
-	create_image(arena, robot_xpm, &arena->priv->robotPix);
-}
-
-static void create_image (UIArena *arena, gchar **data, GdkPixmap **image)
-{
-	*image = gdk_pixmap_create_from_xpm_d(GDK_DRAWABLE(arena->priv->buf),
-		NULL, NULL, data);
-	if (*image == NULL)
-		g_fprintf (stderr, "Cannot create image from xpm\n");
 }
 
 static void put_tile(UIArena *arena, GdkPixmap *image, gint x, gint y)

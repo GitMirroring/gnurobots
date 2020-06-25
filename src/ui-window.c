@@ -216,8 +216,6 @@ static void ui_window_postinit()
 	gtk_widget_show(arena);
 	gtk_widget_show(vbox);
 	gtk_widget_show(mainwin);
-
-	ui_arena_postinit(UI_ARENA(arena));
 }
 
 gboolean ui_gui_init(Map *map)

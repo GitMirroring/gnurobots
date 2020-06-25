@@ -56,16 +56,21 @@ struct _UIArenaClass
 
 GType ui_arena_get_type(void) G_GNUC_CONST;
 
+/* Constructor */
+
 GtkWidget *ui_arena_new();
 
-void ui_arena_set_map(UIArena *arena, Map *map);
-void ui_arena_postinit(UIArena *arena);
-void ui_arena_draw(UIArena *arena);
+/* Methods */
 
-void ui_arena_add_thing(UIArena *arena, gint x, gint y, gint thing);
-void ui_arena_set_robot(UIArena *arena, GRobot *robot);
-GRobot *ui_arena_get_robot(UIArena *arena);
-Map *ui_arena_get_map(UIArena *self);
+void    ui_arena_draw      (UIArena *arena);
+
+void    ui_arena_add_thing (UIArena *arena, gint x, gint y, gint thing);
+
+void    ui_arena_set_map   (UIArena *arena, Map *map);
+Map    *ui_arena_get_map   (UIArena *self);
+
+void    ui_arena_set_robot (UIArena *arena, GRobot *robot);
+GRobot *ui_arena_get_robot (UIArena *arena);
 
 G_END_DECLS
 
