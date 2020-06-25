@@ -97,6 +97,7 @@ gboolean    g_robot_stop            (GRobot *robot);
 glong       g_robot_get_shields     (GRobot *robot);
 glong       g_robot_get_energy      (GRobot *robot);
 glong       g_robot_get_score       (GRobot *robot);
+glong       g_robot_get_shots       (GRobot *self);
 gboolean    g_robot_is_alive        (GRobot *self);
 gint        g_robot_get_dir         (GRobot *self);
 gint        g_robot_get_position_x  (GRobot *self);

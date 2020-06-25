@@ -353,6 +353,14 @@ g_robot_get_score(GRobot *self)
 }
 
 glong
+g_robot_get_shots(GRobot *self)
+{
+  g_return_val_if_fail(G_IS_ROBOT(self), -999);
+
+  return(self->priv->shots);
+}
+
+glong
 g_robot_get_energy(GRobot *self)
 {
   g_return_val_if_fail(G_IS_ROBOT(self), -999);
