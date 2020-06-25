@@ -18,7 +18,6 @@
 
 #include "ui-arena.h"
 
-#include "xpm/statusbar.xpm"
 #include "xpm/space.xpm"
 #include "xpm/food.xpm"
 #include "xpm/wall.xpm"
@@ -63,13 +62,10 @@ struct _UIArenaPrivate
   GRobot *robot;
 
   GdkPixmap *buf;
-  GdkFont *font;
 
   int width;
   int height;
 
-  GdkPixmap *win_bufi;
-  GdkPixmap *statusbar;
   GdkPixmap *space;
   GdkPixmap *food;
   GdkPixmap *wall;
@@ -105,8 +101,6 @@ static void ui_arena_init(UIArena *arena)
 	arena->priv->map = NULL;
 	arena->priv->width = 400;
 	arena->priv->height = 200;
-	arena->priv->font = gdk_font_from_description(
-		pango_font_description_from_string("Fixed 18"));
 
 	gtk_widget_set_size_request(GTK_WIDGET(arena), arena->priv->width,
 		arena->priv->height);
@@ -224,7 +218,6 @@ void ui_arena_draw(UIArena *arena)
 
 void ui_arena_postinit(UIArena *arena)
 {
-	create_image(arena, statusbar_xpm, &arena->priv->statusbar);
 	create_image(arena, space_xpm, &arena->priv->space);
 	create_image(arena, food_xpm, &arena->priv->food);
 	create_image(arena, wall_xpm, &arena->priv->wall);
@@ -254,75 +247,22 @@ static void put_tile(UIArena *arena, GdkPixmap *image, gint x, gint y)
   //  gdk_threads_leave();
 }
 
-void ui_arena_update_status(UIArena *arena, const gchar *fmt, const gchar *thing,
-	glong energy, glong score, glong shields)
-{
-	gchar status[20];
-	gint x = 0;
-	gchar *s = NULL;
-	gint num_rows = map_get_max_y(arena->priv->map);
-
-	while(x < arena->priv->width)
-	{
-		gdk_draw_drawable(arena->priv->buf,
-			GTK_WIDGET(arena)->style->white_gc,
-			arena->priv->statusbar, 0, 0, x,
-			num_rows * TILE_SIZE, 96, 32);
-		x += 96;
-	}
-
-	s = g_strdup_printf(fmt, thing);
-	gdk_draw_string(arena->priv->buf, arena->priv->font,
-		GTK_WIDGET(arena)->style->white_gc, 3,
-		num_rows * TILE_SIZE + 16, s);
-	g_free(s);
-
-	if(energy > -1)
-	{
-		g_sprintf(status, "Robot Energy: %3ld", energy);
-		gdk_draw_string(arena->priv->buf, arena->priv->font,
-			GTK_WIDGET(arena)->style->white_gc, 240,
-			num_rows * TILE_SIZE + 12, status);
-	}
-
-	if (score > -1)
-	{
-		g_sprintf (status, "Robot Score: %3ld", score);
-		gdk_draw_string(arena->priv->buf, arena->priv->font,
-			GTK_WIDGET(arena)->style->white_gc, 240,
-			num_rows * TILE_SIZE + 25, status);
-	}
-
-	if (shields > -1)
-	{
-		g_sprintf (status, "Robot Shields: %3ld", shields);
-		gdk_draw_string(arena->priv->buf, arena->priv->font,
-			GTK_WIDGET(arena)->style->white_gc, 480,
-			num_rows * TILE_SIZE + 12, status);
-	}
-
-	gtk_widget_queue_draw_area(GTK_WIDGET(arena), 0, 0, arena->priv->width,
-		arena->priv->height);
-}
-
 void
-ui_arena_update_status_marshal(gpointer data_wrapper[])
+ui_arena_update_status_unmarshal(gpointer data_wrapper[])
 {
   GRobot_change *change = data_wrapper[1];
-  ui_arena_update_status(UI_ARENA(data_wrapper[0]),
-			 change->status_message,
-			 "TEST-THING",
-			 change->after_change.energy,
-			 change->after_change.score,
-			 change->after_change.shields);
   // Probably only needed for turning right now
   // TODO: (orientation and position should be owned by MAP so that the map updates handle this)
-  ui_arena_draw(UI_ARENA(data_wrapper[0]));
+  if(g_strcmp0("robot-turn", change->status_message) == 0)
+    ui_arena_draw(UI_ARENA(data_wrapper[0]));
+
+  g_free(change);
   g_free(data_wrapper);
 }
 
-gint on_robot_update_count = 0;
-void ui_arena_on_stats_update(GRobot *robot, gpointer param, gpointer data)
+static gint on_robot_update_count = 0;
+void
+ui_arena_on_stats_update(GRobot *robot, gpointer param, gpointer data)
 {
   g_return_if_fail(IS_UI_ARENA(data));
   /* TODO: this check currently won't work because G_IS_ROBOT isn't fully defined in grobot.h
@@ -335,10 +275,11 @@ void ui_arena_on_stats_update(GRobot *robot, gpointer param, gpointer data)
   data_wrapper[0] = data;
   data_wrapper[1] = param;
 
-  gdk_threads_add_idle(ui_arena_update_status_marshal, data_wrapper);
+  gdk_threads_add_idle(ui_arena_update_status_unmarshal, data_wrapper);
 }
 
-void ui_arena_set_robot(UIArena *arena, GRobot *robot)
+void
+ui_arena_set_robot(UIArena *arena, GRobot *robot)
 {
   g_return_if_fail(IS_UI_ARENA(arena));
   g_return_if_fail(G_IS_ROBOT(robot));
@@ -527,66 +468,6 @@ void ui_arena_on_map_move(Map *map, gpointer param, gpointer data)
   data_wrapper[1] = g_memdup(param, sizeof(MapMove));
 
   gdk_threads_add_idle(ui_arena_move_robot_marshal, data_wrapper);
-}
-
-/* hooks to animate the robot */
-void ui_arena_robot_smell(UIArena *arena, gint x, gint y, gint cdir,
-	glong energy, glong score, glong shields, const gchar *thing)
-{
-	gdk_threads_enter ();
-	/* If we want to change the pic, do it here */
-	ui_arena_update_status(arena, "Robot sniffs for %s...", thing,
-		energy, score, shields);
-	gdk_threads_leave ();
-
-	g_usleep(USLEEP_TIME);
-}
-
-void ui_arena_robot_zap(UIArena *arena,	gint x,	gint y,	gint cdir,
-	gint x_to, gint y_to, glong energy, glong score, glong shields)
-{
-	gdk_threads_enter ();
-	ui_arena_update_status(arena, "Robot fires his little gun...", NULL,
-		energy, score, shields);
-	gdk_threads_leave ();
-
-	g_usleep(USLEEP_TIME);
-}
-
-void ui_arena_robot_feel(UIArena *arena,
-	gint x, gint y, gint cdir,
-	gint x_to, gint y_to, glong energy, glong score, glong shields,
-	const gchar *thing)
-{
-	gdk_threads_enter ();
-	ui_arena_update_status(arena, "Robot feels for %s...", thing,
-		energy, score, shields);
-	gdk_threads_leave ();
-
-	g_usleep(USLEEP_TIME);
-}
-
-void ui_arena_robot_grab(UIArena *arena, gint x, gint y, gint cdir,
-	gint x_to, gint y_to, glong energy, glong score, glong shields)
-{
-	gdk_threads_enter ();
-	ui_arena_update_status(arena, "Robot grabs...", NULL,
-		energy, score, shields);
-	gdk_threads_leave ();
-
-	g_usleep(USLEEP_TIME);
-}
-
-void ui_arena_robot_look(UIArena *arena, gint x, gint y, gint cdir,
-	gint x_to, gint y_to, glong energy, glong score, glong shields,
-	const gchar *thing)
-{
-	gdk_threads_enter ();
-	ui_arena_update_status(arena, "Robot looks for %s...", thing,
-		energy, score, shields);
-	gdk_threads_leave ();
-
-	g_usleep(USLEEP_TIME);
 }
 
 void ui_arena_set_map(UIArena *arena, Map *map)

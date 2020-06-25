@@ -240,11 +240,6 @@ void ui_gui_main(GRobot *robot)
 	/* draw the map */
 	ui_arena_draw(UI_ARENA(arena));
 	ui_arena_set_robot(UI_ARENA(arena), robot);
-	ui_arena_update_status(UI_ARENA(arena),
-			       "Welcome to GNU Robots", NULL,
-	                       g_robot_get_energy(robot),
-			       g_robot_get_score(robot),
-			       g_robot_get_shields(robot));
 	ui_status_set_robot(UI_STATUS(statustab), robot);
 	gtk_main();
         gdk_threads_leave();
