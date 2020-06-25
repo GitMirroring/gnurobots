@@ -22,7 +22,7 @@
 
 #include <glib.h>
 
-static enum conn_signals
+enum conn_signals
 {
 	ROBOT_UPDATE,
 	LAST_CONN_SIGNAL
@@ -35,7 +35,7 @@ struct _UIStatusPrivate
   gulong connected_signals[LAST_CONN_SIGNAL];
 };
 
-static enum status_headings
+enum status_headings
 {
    TURN,
    ACTION,
@@ -142,7 +142,7 @@ ui_status_on_stats_update(GRobot *robot, gpointer param, gpointer data)
   data_wrapper[0] = data;
   data_wrapper[1] = g_memdup(param, sizeof(GRobot_change));
 
-  gdk_threads_add_idle(ui_status_update_status_unmarshal, data_wrapper);
+  gdk_threads_add_idle(G_SOURCE_FUNC(ui_status_update_status_unmarshal), data_wrapper);
 }
 
 void
