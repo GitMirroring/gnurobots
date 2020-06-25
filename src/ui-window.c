@@ -189,7 +189,7 @@ static void ui_window_init(Map *map)
   cmdwin = ui_cmdwin_new();
   /* ^so that's needed before guile can start... */
 
-  arena = GTK_WIDGET(ui_arena_new());
+  arena = ui_arena_new();
   statustab = ui_status_new();
   ui_arena_set_map(UI_ARENA(arena), map);
 
