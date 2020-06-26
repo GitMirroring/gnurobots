@@ -18,6 +18,10 @@
 
 #include "ui-arena.h"
 
+#include "configs.h"
+#include "map.h"
+#include "grobot.h"
+
 #include "xpm/space.xpm"
 #include "xpm/food.xpm"
 #include "xpm/wall.xpm"
@@ -29,17 +33,10 @@
 #include "xpm/robot_west.xpm"
 #include "xpm/robot.xpm"
 
-#include "map.h"
-#include "configs.h"
-
 #include <stdlib.h>
-
 #include <glib.h>
 #include <glib/gprintf.h>
 
-#include <math.h>
-
-#include "grobot.h"
 extern GRobot *robot;
 
 #define TILE_SIZE	16
@@ -52,6 +49,28 @@ enum conn_signals
 	LAST_CONN_SIGNAL
 };
 
+enum tile_index
+{
+ TILE_SPACE,
+ TILE_FOOD,
+ TILE_WALL,
+ TILE_PRIZE,
+ TILE_BADDIE,
+ TILE_ROBOT_NORTH,
+ TILE_ROBOT_SOUTH,
+ TILE_ROBOT_EAST,
+ TILE_ROBOT_WEST,
+ TILE_ROBOT,
+ TILE_LAST
+};
+
+static GdkPixbuf* tile_buf[TILE_LAST] = { 0 };
+
+static char** xpm[TILE_LAST] = \
+  {space_xpm, food_xpm, wall_xpm, prize_xpm, baddie_xpm,
+   robot_north_xpm, robot_south_xpm, robot_east_xpm,
+   robot_west_xpm, robot_xpm};
+
 struct _UIArenaPrivate
 {
   Map *map;
@@ -62,14 +81,6 @@ struct _UIArenaPrivate
   int width;
   int height;
 
-  GdkPixbuf *space;
-  GdkPixbuf *food;
-  GdkPixbuf *wall;
-  GdkPixbuf *prize;
-  GdkPixbuf *baddie;
-  GdkPixbuf *robotDirs[4];
-  GdkPixbuf *robotPix;
-
   gulong connected_signals[LAST_CONN_SIGNAL];
 };
 
@@ -78,12 +89,6 @@ struct _UIArenaPrivate
 
 G_DEFINE_TYPE(UIArena, ui_arena, GTK_TYPE_DRAWING_AREA)
 
-static gboolean ui_arena_expose(GtkWidget *widget, GdkEventExpose *event,
-	UIArena *arena);
-static gboolean ui_arena_configure(GtkWidget *widget,
-	GdkEventConfigure *event, UIArena *arena);
-static void put_tile(UIArena *arena, GdkPixbuf *image, gint x, gint y);
-
 GtkWidget *
 ui_arena_new()
 {
@@ -91,18 +96,20 @@ ui_arena_new()
 }
 
 static void
-ui_arena_load_images(UIArena *self)
+ui_arena_load_images()
 {
-  self->priv->space = gdk_pixbuf_new_from_xpm_data(space_xpm);
-  self->priv->food = gdk_pixbuf_new_from_xpm_data(food_xpm);
-  self->priv->wall = gdk_pixbuf_new_from_xpm_data(wall_xpm);
-  self->priv->prize = gdk_pixbuf_new_from_xpm_data(prize_xpm);
-  self->priv->baddie = gdk_pixbuf_new_from_xpm_data(baddie_xpm);
-  self->priv->robotDirs[0] = gdk_pixbuf_new_from_xpm_data(robot_north_xpm);
-  self->priv->robotDirs[1] = gdk_pixbuf_new_from_xpm_data(robot_east_xpm);
-  self->priv->robotDirs[2] = gdk_pixbuf_new_from_xpm_data(robot_south_xpm);
-  self->priv->robotDirs[3] = gdk_pixbuf_new_from_xpm_data(robot_west_xpm);
-  self->priv->robotPix = gdk_pixbuf_new_from_xpm_data(robot_xpm);
+  for(gint i = 0; i < TILE_LAST; i++)
+    {
+      tile_buf[i] = gdk_pixbuf_new_from_xpm_data(xpm[i]);
+    }
+}
+
+static gboolean
+ui_arena_expose(GtkWidget *widget, GdkEventExpose *event, UIArena *arena)
+{
+  ui_arena_draw(UI_ARENA(widget));
+
+  return FALSE;
 }
 
 static void
@@ -123,15 +130,14 @@ ui_arena_init(UIArena *arena)
 
 	gtk_widget_set_events(GTK_WIDGET(arena),
 		GDK_EXPOSURE_MASK | GDK_BUTTON_PRESS_MASK);
-
-	ui_arena_load_images(arena);
 }
 
 static void
 ui_arena_class_init(UIArenaClass *klass)
 {
-	g_type_class_add_private(G_OBJECT_CLASS(klass),
-		sizeof(UIArenaPrivate));
+  ui_arena_load_images();
+  g_type_class_add_private(G_OBJECT_CLASS(klass),
+			   sizeof(UIArenaPrivate));
 }
 
 static void
@@ -141,14 +147,6 @@ ui_arena_draw_tile(cairo_t *cr, GdkPixbuf *tile, gint x, gint y)
   cairo_rectangle(cr, x, y,
 		  gdk_pixbuf_get_width(tile), gdk_pixbuf_get_height(tile));
   cairo_fill(cr);
-}
-
-static gboolean
-ui_arena_expose(GtkWidget *widget, GdkEventExpose *event, UIArena *arena)
-{
-  ui_arena_draw(UI_ARENA(widget));
-
-  return FALSE;
 }
 
 static void
@@ -167,57 +165,74 @@ ui_arena_get_map(UIArena *self)
   return(self->priv->map);
 }
 
+static gint
+ui_arena_get_loc_tile_index(UIArena *self, gint x, gint y)
+{
+  gint retval = TILE_WALL;
+  switch(map_get_loc(self->priv->map, x, y))
+    {
+    case SPACE:
+      retval = TILE_SPACE;
+      break;
+    case FOOD:
+      retval = TILE_FOOD;
+      break;
+    case PRIZE:
+      retval = TILE_PRIZE;
+      break;
+    case WALL:
+      retval = TILE_WALL;
+      break;
+    case BADDIE:
+      retval = TILE_BADDIE;
+      break;
+    case ROBOT:
+      switch(g_robot_get_dir(self->priv->robot))
+	{
+	case NORTH:
+	  retval = TILE_ROBOT_NORTH;
+	  break;
+	case SOUTH:
+	  retval = TILE_ROBOT_SOUTH;
+	  break;
+	case EAST:
+	  retval = TILE_ROBOT_EAST;
+	  break;
+	case WEST:
+	  retval = TILE_ROBOT_WEST;
+	  break;
+	default:
+	  retval = TILE_ROBOT;
+	  g_warning("ui_arena_get_loc_tile_index: unexpected robot dir %d", g_robot_get_dir(self->priv->robot));
+	}
+      break;
+    default:
+      retval = TILE_WALL;
+      g_warning("ui_arena_get_loc_tile_index: unexpected tile %d", map_get_loc(self->priv->map, x, y));
+    }
+  return(retval);
+}
+
 void
 ui_arena_draw(UIArena *arena)
 {
   cairo_t *cr = gdk_cairo_create((GTK_WIDGET(arena))->window);
-	gint col, row;
+  gint col, row;
 
-	gint num_cols = map_get_max_x(arena->priv->map);
-	gint num_rows = map_get_max_y(arena->priv->map);
-	for (row = 0; row < num_rows; row++)
+  gint num_cols = map_get_max_x(arena->priv->map);
+  gint num_rows = map_get_max_y(arena->priv->map);
+  for (row = 0; row < num_rows; row++)
+    {
+      for (col = 0; col < num_cols; col++)
 	{
-		for (col = 0; col < num_cols; col++)
-		{
-		  switch(map_get_loc(arena->priv->map, col, row))
-			{
-			case '\0':
-				ui_arena_draw_tile(cr, arena->priv->wall, col * TILE_SIZE,
-					row * TILE_SIZE);
-				break;
-			case SPACE:
-				ui_arena_draw_tile(cr, arena->priv->space, col * TILE_SIZE,
-					row * TILE_SIZE);
-				break;
-			case FOOD:
-				ui_arena_draw_tile(cr, arena->priv->food, col * TILE_SIZE,
-					row * TILE_SIZE);
-				break;
-			case PRIZE:
-				ui_arena_draw_tile(cr, arena->priv->prize, col * TILE_SIZE,
-					row * TILE_SIZE);
-				break;
-			case WALL:
-				ui_arena_draw_tile(cr, arena->priv->wall, col * TILE_SIZE,
-					row * TILE_SIZE);
-				break;
-			case BADDIE:
-				ui_arena_draw_tile(cr, arena->priv->baddie, col * TILE_SIZE,
-					row * TILE_SIZE);
-				break;
-			case ROBOT:
-				ui_arena_draw_tile(cr, arena->priv->robotDirs[g_robot_get_dir(robot)], col * TILE_SIZE,
-					row * TILE_SIZE);
-				break;
-			default:
-				ui_arena_draw_tile(cr, arena->priv->wall, col * TILE_SIZE,
-					row * TILE_SIZE);
-				break;
-			}
-		}
+	  ui_arena_draw_tile(cr,
+			     tile_buf[ui_arena_get_loc_tile_index(arena, col, row)],
+			     col * TILE_SIZE,
+			     row * TILE_SIZE);
 	}
+    }
 
-	gtk_widget_queue_draw(GTK_WIDGET(arena));
+  gtk_widget_queue_draw(GTK_WIDGET(arena));
 
   cairo_destroy(cr);
 }
@@ -274,146 +289,108 @@ GRobot *ui_arena_get_robot(UIArena *arena)
   return(arena->priv->robot);
 }
 
-/* note that hook_delete_thing(x,y) is the same as
- * hook_add_thing(x,y,space) */
-void ui_arena_add_thing(UIArena *arena, gint x, gint y, gint thing)
-{
-	gint w_x, w_y;
-
-	w_x = x * TILE_SIZE;
-	w_y = y * TILE_SIZE;
-
-	gdk_threads_enter ();
-
-	cairo_t *cr = gdk_cairo_create((GTK_WIDGET(arena))->window);
-	switch (thing)
-	{
-	case SPACE:
-		ui_arena_draw_tile(cr, arena->priv->space, w_x, w_y);
-		break;
-	case FOOD:
-		ui_arena_draw_tile(cr, arena->priv->food, w_x, w_y);
-		break;
-	case PRIZE:
-		ui_arena_draw_tile(cr, arena->priv->prize, w_x, w_y);
-		break;
-	case WALL:
-		ui_arena_draw_tile(cr, arena->priv->wall, w_x, w_y);
-		break;
-	case BADDIE:
-		ui_arena_draw_tile(cr, arena->priv->baddie, w_x, w_y);
-		break;
-	case ROBOT:
-		ui_arena_draw_tile(cr, arena->priv->robotDirs[g_robot_get_dir(robot)], w_x, w_y);
-		break;
-	default:
-		ui_arena_draw_tile(cr, arena->priv->wall, w_x, w_y);
-		break;
-	}
-
-	cairo_destroy(cr);
-	gtk_widget_queue_draw_area(GTK_WIDGET(arena), 0, 0, arena->priv->width,
-		arena->priv->height);
-
-	gdk_threads_leave ();
-}
-
 void ui_arena_move_robot(UIArena *arena, gint from_x, gint from_y,
 	gint to_x, gint to_y)
 {
-	const static gint movement = TILE_SIZE / 16;
-	guint8 distance = dist(from_x, from_y, to_x, to_y);
-	guint w_x = to_x * TILE_SIZE, w_y = to_y * TILE_SIZE, tw_x, tw_y;
-	gboolean ok;
+  const static gint movement = TILE_SIZE / 16;
+  guint8 distance = dist(from_x, from_y, to_x, to_y);
+  guint w_x = to_x * TILE_SIZE, w_y = to_y * TILE_SIZE, tw_x, tw_y;
+  gboolean ok;
 
-	g_assert(distance <= 1);
+  g_assert(distance <= 1);
 
-	gint cdir = -1;
-	if(from_y - to_y > 0 && from_x - to_x == 0)
-	  cdir = NORTH;
-	else if(from_y - to_y < 0 && from_x - to_x == 0)
-	  cdir = SOUTH;
-	else if(from_y - to_y == 0 && from_x - to_x > 0)
-	  cdir = WEST;
-	else if(from_y - to_y == 0 && from_x - to_x < 0)
-	  cdir = EAST;
+  gint cdir = -1;
+  if(from_y - to_y > 0 && from_x - to_x == 0)
+    cdir = NORTH;
+  else if(from_y - to_y < 0 && from_x - to_x == 0)
+    cdir = SOUTH;
+  else if(from_y - to_y == 0 && from_x - to_x > 0)
+    cdir = WEST;
+  else if(from_y - to_y == 0 && from_x - to_x < 0)
+    cdir = EAST;
 
-	cairo_t *cr = gdk_cairo_create((GTK_WIDGET(arena))->window);
-	/* Check if robot is moving within a single box */
-	if (distance == 0)
+  gint bot_tile = TILE_ROBOT;
+  switch (cdir)
+    {
+    case NORTH:
+      tw_y = from_y - movement;
+      bot_tile = TILE_ROBOT_NORTH;
+      break;
+    case SOUTH:
+      tw_y = from_y + movement;
+      bot_tile = TILE_ROBOT_SOUTH;
+      break;
+    case EAST:
+      tw_x = from_x + movement;
+      bot_tile = TILE_ROBOT_EAST;
+      break;
+    case WEST:
+      tw_x = from_x - movement;
+      bot_tile = TILE_ROBOT_WEST;
+      break;
+    default:
+      bot_tile = TILE_ROBOT;
+      g_printf("Weird unknown robot direction. I'm Confused.\n");
+    }
+
+  cairo_t *cr = gdk_cairo_create((GTK_WIDGET(arena))->window);
+  /* Check if robot is moving within a single box */
+  if (distance == 0)
+    {
+      ui_arena_draw_tile(cr, tile_buf[TILE_SPACE], from_x * TILE_SIZE,
+			 from_y * TILE_SIZE);
+      ui_arena_draw_tile(cr, tile_buf[bot_tile], to_x * TILE_SIZE,
+			 to_y * TILE_SIZE);
+
+      gtk_widget_queue_draw_area(GTK_WIDGET(arena), 0, 0,
+				 arena->priv->width,	arena->priv->height);
+
+      g_usleep(USLEEP_TIME);
+      return;
+    }
+
+  from_x *= TILE_SIZE;
+  from_y *= TILE_SIZE;
+  tw_y = w_y;
+  tw_x = w_x;
+
+  while (1)
+    {
+      ui_arena_draw_tile(cr, tile_buf[TILE_SPACE], from_x, from_y);
+      ui_arena_draw_tile(cr, tile_buf[bot_tile], tw_x, tw_y);
+
+      ok = FALSE;
+      if (tw_x < w_x)
 	{
-		ui_arena_draw_tile(cr, arena->priv->space, from_x * TILE_SIZE,
-			from_y * TILE_SIZE);
-		ui_arena_draw_tile(cr, arena->priv->robotDirs[cdir], to_x * TILE_SIZE,
-			to_y * TILE_SIZE);
-
-		gtk_widget_queue_draw_area(GTK_WIDGET(arena), 0, 0,
-			arena->priv->width,	arena->priv->height);
-
-		g_usleep(USLEEP_TIME);
-		return;
+	  tw_x += movement;
+	  ok = TRUE;
+	}
+      else if (tw_x > w_x)
+	{
+	  tw_x -= movement;
+	  ok = TRUE;
+	}
+      if (tw_y < w_y)
+	{
+	  tw_y += movement;
+	  ok = TRUE;
+	}
+      else if (tw_y > w_y)
+	{
+	  tw_y -= movement;
+	  ok = TRUE;
 	}
 
-	from_x *= TILE_SIZE;
-	from_y *= TILE_SIZE;
-	tw_y = w_y;
-	tw_x = w_x;
+      gtk_widget_queue_draw_area(GTK_WIDGET(arena), 0, 0,
+				 arena->priv->width,	arena->priv->height);
+      gdk_window_process_all_updates();
 
-	switch (cdir)
-	{
-	case NORTH:
-		tw_y = from_y - movement;
-		break;
-	case SOUTH:
-		tw_y = from_y + movement;
-		break;
-	case EAST:
-		tw_x = from_x + movement;
-		break;
-	case WEST:
-		tw_x = from_x - movement;
-		break;
-	default:
-		g_printf("Weird unknown robot direction. I'm Confused.\n");
-	}
+      g_usleep(USLEEP_TIME / 16);
 
-	while (1)
-	{
-		ui_arena_draw_tile(cr, arena->priv->space, from_x, from_y);
-		ui_arena_draw_tile(cr, arena->priv->robotDirs[cdir], tw_x, tw_y);
-
-		ok = FALSE;
-		if (tw_x < w_x)
-		{
-			tw_x += movement;
-			ok = TRUE;
-		}
-		else if (tw_x > w_x)
-		{
-			tw_x -= movement;
-			ok = TRUE;
-		}
-		if (tw_y < w_y)
-		{
-			tw_y += movement;
-			ok = TRUE;
-		}
-		else if (tw_y > w_y)
-		{
-			tw_y -= movement;
-			ok = TRUE;
-		}
-
-		gtk_widget_queue_draw_area(GTK_WIDGET(arena), 0, 0,
-			arena->priv->width,	arena->priv->height);
-		gdk_window_process_all_updates();
-
-		g_usleep(USLEEP_TIME / 16);
-
-		if (!ok)
-			break;
-	}
-	cairo_destroy(cr);
+      if (!ok)
+	break;
+    }
+  cairo_destroy(cr);
 }
 
 void

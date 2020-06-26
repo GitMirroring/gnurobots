@@ -64,8 +64,6 @@ GtkWidget *ui_arena_new();
 
 void    ui_arena_draw      (UIArena *arena);
 
-void    ui_arena_add_thing (UIArena *arena, gint x, gint y, gint thing);
-
 void    ui_arena_set_map   (UIArena *arena, Map *map);
 Map    *ui_arena_get_map   (UIArena *self);
 
