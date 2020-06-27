@@ -105,7 +105,7 @@ ui_arena_init(UIArena *self)
   self->priv->height = 200;
 
   /* Set Up the Graphical Map Display */
-  self->priv->arena = gtk_drawing_area_new();
+  self->priv->arena = GTK_DRAWING_AREA(gtk_drawing_area_new());
   gtk_widget_set_size_request(GTK_WIDGET(self->priv->arena),
 			      self->priv->width,
 			      self->priv->height);
@@ -118,19 +118,19 @@ ui_arena_init(UIArena *self)
 
   /* Set up the Map File Name Display */
   GtkWidget* head = gtk_table_new(1, 2, FALSE);
-  self->priv->filelabel = gtk_label_new("No map loaded.");
+  self->priv->filelabel = GTK_LABEL(gtk_label_new("No map loaded."));
   gtk_label_set_justify(self->priv->filelabel, GTK_JUSTIFY_LEFT);
-  GtkWidget* lab = gtk_label_new("Map");
+  GtkWidget* lab = GTK_WIDGET(gtk_label_new("Map"));
   gtk_table_attach(GTK_TABLE(head), lab, 0, 1, 0, 1, GTK_SHRINK, GTK_SHRINK, 6, 0);
-  gtk_table_attach(GTK_TABLE(head), self->priv->filelabel, 1, 2, 0, 1, GTK_FILL, GTK_SHRINK, 6, 0);
+  gtk_table_attach(GTK_TABLE(head), GTK_WIDGET(self->priv->filelabel), 1, 2, 0, 1, GTK_FILL, GTK_SHRINK, 6, 0);
 
   /* Add the Graphical Map and File Label to UIArean */
   gtk_box_set_homogeneous(GTK_BOX(self), FALSE);
   gtk_box_pack_start(GTK_BOX(self), head, FALSE, TRUE, 0);
-  gtk_box_pack_start(GTK_BOX(self), self->priv->arena, TRUE, TRUE, 0);
+  gtk_box_pack_start(GTK_BOX(self), GTK_WIDGET(self->priv->arena), TRUE, TRUE, 0);
   gtk_widget_show(GTK_WIDGET(self->priv->arena));
   gtk_widget_show(lab);
-  gtk_widget_show(self->priv->filelabel);
+  gtk_widget_show(GTK_WIDGET(self->priv->filelabel));
   gtk_widget_show(head);
 }
 
