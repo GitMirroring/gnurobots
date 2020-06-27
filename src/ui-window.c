@@ -27,6 +27,8 @@
 #include "config.h"
 #include "configs.h"
 
+#include "xpm/robot.xpm"
+
 #include <gtk/gtkmain.h>
 
 static GtkWidget *mainwin;
@@ -122,17 +124,10 @@ ui_window_about (GtkAction *action,
     "along with GNU Robots.  If not, see <http://www.gnu.org/licenses/>.\n";
 
   GdkPixbuf *pixbuf, *transparent;
-  gchar *filename;
   pixbuf = NULL;
   transparent = NULL;
-  /* filename = demo_find_file ("gtk-logo-rgb.gif", NULL); */
-  /* if (filename) */
-  /*   { */
-  /*     pixbuf = gdk_pixbuf_new_from_file (filename, NULL); */
-  /*     g_free (filename); */
-  /*     transparent = gdk_pixbuf_add_alpha (pixbuf, TRUE, 0xff, 0xff, 0xff); */
-  /*     g_object_unref (pixbuf); */
-  /*   } */
+  pixbuf = gdk_pixbuf_new_from_xpm_data (robot_xpm);
+  transparent = gdk_pixbuf_add_alpha (pixbuf, TRUE, 0xff, 0xff, 0xff);
 
   gtk_show_about_dialog (GTK_WINDOW (window),
 			 "program-name", PACKAGE_NAME,
