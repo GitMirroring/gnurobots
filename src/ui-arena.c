@@ -404,10 +404,8 @@ ui_arena_map_filename_update(UIArena *self)
 {
   gchar* mapfile = map_get_filename(self->priv->map);
 
-  if(NULL == mapfile)
-    mapfile = "No map loaded.";
-
-  gtk_label_set_text(self->priv->filelabel, mapfile);
+  gtk_label_set_text(self->priv->filelabel,
+		     NULL != mapfile ? mapfile : "No map loaded.");
 
   g_free(mapfile);
 }
