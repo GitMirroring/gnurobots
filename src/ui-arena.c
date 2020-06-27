@@ -129,6 +129,13 @@ ui_arena_class_init(UIArenaClass *klass)
   for(gint i = 0; i < TILE_LAST; i++)
     {
       tile_buf[i] = gdk_pixbuf_new_from_xpm_data(xpm[i]);
+      if(gdk_pixbuf_get_width(tile_buf[i]) != TILE_SIZE ||
+	 gdk_pixbuf_get_height(tile_buf[i]) != TILE_SIZE)
+	g_warning("ui_arena_class_init: tile %d has width %d; height %d. Expected %d",
+		  i,
+		  gdk_pixbuf_get_width(tile_buf[i]),
+		  gdk_pixbuf_get_height(tile_buf[i]),
+		  TILE_SIZE);
     }
   g_type_class_add_private(G_OBJECT_CLASS(klass),
 			   sizeof(UIArenaPrivate));
@@ -139,7 +146,7 @@ ui_arena_draw_tile(cairo_t *cr, GdkPixbuf *tile, gint x, gint y)
 {
   gdk_cairo_set_source_pixbuf (cr, tile, x, y);
   cairo_rectangle(cr, x, y,
-		  gdk_pixbuf_get_width(tile), gdk_pixbuf_get_height(tile));
+		  TILE_SIZE, TILE_SIZE);
   cairo_fill(cr);
 }
 
@@ -238,7 +245,18 @@ ui_arena_update_status_unmarshal(gpointer data_wrapper[])
   // Probably only needed for turning right now
   // TODO: (orientation and position should be owned by MAP so that the map updates handle this)
   if(g_strcmp0("robot-turn", change->status_message) == 0)
-    ui_arena_draw(UI_ARENA(data_wrapper[0]));
+    {
+      UIArena* arena = UI_ARENA(data_wrapper[0]);
+      cairo_t *cr = gdk_cairo_create((GTK_WIDGET(arena))->window);
+      ui_arena_draw_tile(cr,
+			 tile_buf[ui_arena_get_loc_tile_index(arena,
+							      change->after_change.x,
+							      change->after_change.y)],
+			 change->after_change.x * TILE_SIZE,
+			 change->after_change.y * TILE_SIZE);
+
+      cairo_destroy(cr);
+    }
 
   g_free(change);
   g_free(data_wrapper);
@@ -283,107 +301,68 @@ GRobot *ui_arena_get_robot(UIArena *arena)
   return(arena->priv->robot);
 }
 
-void ui_arena_move_robot(UIArena *arena, gint from_x, gint from_y,
+static void
+ui_arena_move_robot(UIArena *arena, gint from_x, gint from_y,
 	gint to_x, gint to_y)
 {
-  const static gint movement = TILE_SIZE / 16;
-  guint8 distance = dist(from_x, from_y, to_x, to_y);
-  guint w_x = to_x * TILE_SIZE, w_y = to_y * TILE_SIZE, tw_x, tw_y;
-  gboolean ok;
-
-  g_assert(distance <= 1);
-
-  gint cdir = -1;
-  if(from_y - to_y > 0 && from_x - to_x == 0)
-    cdir = NORTH;
-  else if(from_y - to_y < 0 && from_x - to_x == 0)
-    cdir = SOUTH;
-  else if(from_y - to_y == 0 && from_x - to_x > 0)
-    cdir = WEST;
-  else if(from_y - to_y == 0 && from_x - to_x < 0)
-    cdir = EAST;
-
   gint bot_tile = TILE_ROBOT;
-  switch (cdir)
+  gint x_delta = 0, y_delta = 0;
+  if(from_y - to_y > 0 && from_x - to_x == 0)
     {
-    case NORTH:
-      tw_y = from_y - movement;
+      y_delta = -1;
       bot_tile = TILE_ROBOT_NORTH;
-      break;
-    case SOUTH:
-      tw_y = from_y + movement;
+    }
+  else if(from_y - to_y < 0 && from_x - to_x == 0)
+    {
+      y_delta = 1;
       bot_tile = TILE_ROBOT_SOUTH;
-      break;
-    case EAST:
-      tw_x = from_x + movement;
+    }
+  else if(from_y - to_y == 0 && from_x - to_x < 0)
+    {
+      x_delta = 1;
       bot_tile = TILE_ROBOT_EAST;
-      break;
-    case WEST:
-      tw_x = from_x - movement;
+    }
+  else if(from_y - to_y == 0 && from_x - to_x > 0)
+    {
+      x_delta = -1;
       bot_tile = TILE_ROBOT_WEST;
-      break;
-    default:
+    }
+  else if(from_y == to_y && from_x == to_x)
+    {
+      g_debug("ui_arena_move_robot: Called but no move requested (%d, %d)->(%d, %d).",
+	      from_x, from_y, to_x, to_y);
+    }
+  else
+    {
       bot_tile = TILE_ROBOT;
-      g_printf("Weird unknown robot direction. I'm Confused.\n");
+      g_warning("ui_arena_move_robot: Weird unknown robot direction (%d, %d)->(%d, %d). I'm Confused.",
+		from_x, from_y, to_x, to_y);
     }
 
   cairo_t *cr = gdk_cairo_create((GTK_WIDGET(arena))->window);
-  /* Check if robot is moving within a single box */
-  if (distance == 0)
+
+  const static gint movement = TILE_SIZE / 16;
+
+  for (gint i = 1; i <= 16; i++)
     {
-      ui_arena_draw_tile(cr, tile_buf[TILE_SPACE], from_x * TILE_SIZE,
+      ui_arena_draw_tile(cr,
+			 tile_buf[TILE_SPACE],
+			 from_x * TILE_SIZE,
 			 from_y * TILE_SIZE);
-      ui_arena_draw_tile(cr, tile_buf[bot_tile], to_x * TILE_SIZE,
-			 to_y * TILE_SIZE);
+      ui_arena_draw_tile(cr,
+			 tile_buf[bot_tile],
+			 from_x * TILE_SIZE + x_delta * i * movement,
+			 from_y * TILE_SIZE + y_delta * i * movement);
 
-      gtk_widget_queue_draw_area(GTK_WIDGET(arena), 0, 0,
-				 arena->priv->width,	arena->priv->height);
-
-      g_usleep(USLEEP_TIME);
-      return;
-    }
-
-  from_x *= TILE_SIZE;
-  from_y *= TILE_SIZE;
-  tw_y = w_y;
-  tw_x = w_x;
-
-  while (1)
-    {
-      ui_arena_draw_tile(cr, tile_buf[TILE_SPACE], from_x, from_y);
-      ui_arena_draw_tile(cr, tile_buf[bot_tile], tw_x, tw_y);
-
-      ok = FALSE;
-      if (tw_x < w_x)
-	{
-	  tw_x += movement;
-	  ok = TRUE;
-	}
-      else if (tw_x > w_x)
-	{
-	  tw_x -= movement;
-	  ok = TRUE;
-	}
-      if (tw_y < w_y)
-	{
-	  tw_y += movement;
-	  ok = TRUE;
-	}
-      else if (tw_y > w_y)
-	{
-	  tw_y -= movement;
-	  ok = TRUE;
-	}
-
-      gtk_widget_queue_draw_area(GTK_WIDGET(arena), 0, 0,
-				 arena->priv->width,	arena->priv->height);
+      gtk_widget_queue_draw_area(GTK_WIDGET(arena),
+				 (from_x < to_x ? from_x : to_x) * TILE_SIZE,
+				 (from_y < to_y ? from_y : to_y) * TILE_SIZE,
+				 abs(from_x - to_x) * TILE_SIZE + TILE_SIZE,
+				 abs(from_y - to_y) * TILE_SIZE + TILE_SIZE);
       gdk_window_process_all_updates();
 
       g_usleep(USLEEP_TIME / 16);
-
-      if (!ok)
-	break;
-    }
+    } /* for i */
   cairo_destroy(cr);
 }
 
