@@ -186,8 +186,6 @@ static void ui_window_init(Map *map, GRobot *robot)
 
   arena = ui_arena_new(map, robot);
   statustab = ui_status_new();
-
-  //  ui_choose_file(self, "Select Map File");
 }
 
 static void ui_window_postinit()
