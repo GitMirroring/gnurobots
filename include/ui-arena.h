@@ -45,13 +45,13 @@ typedef struct _UIArenaPrivate UIArenaPrivate;
 
 struct _UIArena
 {
-  GtkDrawingArea widget;
+  GtkVBox widget;
   UIArenaPrivate* priv;
 };
 
 struct _UIArenaClass
 {
-  GtkDrawingAreaClass parent_class;
+  GtkVBoxClass parent_class;
 };
 
 GType ui_arena_get_type(void) G_GNUC_CONST;

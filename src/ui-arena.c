@@ -71,6 +71,9 @@ static char** xpm[TILE_LAST] = \
 
 struct _UIArenaPrivate
 {
+  GtkDrawingArea *arena;
+  GtkLabel *filelabel;
+
   Map *map;
   GRobot *robot;
 
@@ -83,34 +86,53 @@ struct _UIArenaPrivate
 #define UI_ARENA_GET_PRIVATE(obj) \
     G_TYPE_INSTANCE_GET_PRIVATE(obj, UI_TYPE_ARENA, UIArenaPrivate)
 
-G_DEFINE_TYPE(UIArena, ui_arena, GTK_TYPE_DRAWING_AREA)
+G_DEFINE_TYPE(UIArena, ui_arena, GTK_TYPE_VBOX)
 
 static gboolean
 ui_arena_expose(GtkWidget *widget, GdkEventExpose *event, UIArena *arena)
 {
-  ui_arena_draw(UI_ARENA(widget));
+  ui_arena_draw(arena);
 
   return FALSE;
 }
 
 static void
-ui_arena_init(UIArena *arena)
+ui_arena_init(UIArena *self)
 {
-	arena->priv = UI_ARENA_GET_PRIVATE(arena);
+  self->priv = UI_ARENA_GET_PRIVATE(self);
 
-	arena->priv->map = NULL;
-	arena->priv->width = 400;
-	arena->priv->height = 200;
+  self->priv->map = NULL;
+  self->priv->width = 400;
+  self->priv->height = 200;
 
-	gtk_widget_set_size_request(GTK_WIDGET(arena),
-				    arena->priv->width,
-				    arena->priv->height);
+  /* Set Up the Graphical Map Display */
+  self->priv->arena = gtk_drawing_area_new();
+  gtk_widget_set_size_request(GTK_WIDGET(self->priv->arena),
+			      self->priv->width,
+			      self->priv->height);
 
-	g_signal_connect(G_OBJECT(arena), "expose_event",
-		G_CALLBACK(ui_arena_expose), arena);
+  g_signal_connect(G_OBJECT(self->priv->arena), "expose_event",
+		   G_CALLBACK(ui_arena_expose), self);
 
-	gtk_widget_set_events(GTK_WIDGET(arena),
-		GDK_EXPOSURE_MASK | GDK_BUTTON_PRESS_MASK);
+  gtk_widget_set_events(GTK_WIDGET(self->priv->arena),
+			GDK_EXPOSURE_MASK | GDK_BUTTON_PRESS_MASK);
+
+  /* Set up the Map File Name Display */
+  GtkWidget* head = gtk_table_new(1, 2, FALSE);
+  self->priv->filelabel = gtk_label_new("No map loaded.");
+  gtk_label_set_justify(self->priv->filelabel, GTK_JUSTIFY_LEFT);
+  GtkWidget* lab = gtk_label_new("Map");
+  gtk_table_attach(GTK_TABLE(head), lab, 0, 1, 0, 1, GTK_SHRINK, GTK_SHRINK, 6, 0);
+  gtk_table_attach(GTK_TABLE(head), self->priv->filelabel, 1, 2, 0, 1, GTK_FILL, GTK_SHRINK, 6, 0);
+
+  /* Add the Graphical Map and File Label to UIArean */
+  gtk_box_set_homogeneous(GTK_BOX(self), FALSE);
+  gtk_box_pack_start(GTK_BOX(self), head, FALSE, TRUE, 0);
+  gtk_box_pack_start(GTK_BOX(self), self->priv->arena, TRUE, TRUE, 0);
+  gtk_widget_show(GTK_WIDGET(self->priv->arena));
+  gtk_widget_show(lab);
+  gtk_widget_show(self->priv->filelabel);
+  gtk_widget_show(head);
 }
 
 static void
@@ -138,14 +160,6 @@ ui_arena_draw_tile(cairo_t *cr, GdkPixbuf *tile, gint x, gint y)
   cairo_rectangle(cr, x, y,
 		  TILE_SIZE, TILE_SIZE);
   cairo_fill(cr);
-}
-
-static void
-ui_arena_on_map_update(Map *map, gpointer data)
-{
-  g_return_if_fail(IS_UI_ARENA(data));
-
-  gdk_threads_add_idle(G_SOURCE_FUNC(ui_arena_draw), data);
 }
 
 Map *
@@ -205,25 +219,25 @@ ui_arena_get_loc_tile_index(UIArena *self, gint x, gint y)
 }
 
 void
-ui_arena_draw(UIArena *arena)
+ui_arena_draw(UIArena *self)
 {
-  cairo_t *cr = gdk_cairo_create((GTK_WIDGET(arena))->window);
+  cairo_t *cr = gdk_cairo_create((GTK_WIDGET(self->priv->arena))->window);
   gint col, row;
 
-  gint num_cols = map_get_max_x(arena->priv->map);
-  gint num_rows = map_get_max_y(arena->priv->map);
+  gint num_cols = map_get_max_x(self->priv->map);
+  gint num_rows = map_get_max_y(self->priv->map);
   for (row = 0; row < num_rows; row++)
     {
       for (col = 0; col < num_cols; col++)
 	{
 	  ui_arena_draw_tile(cr,
-			     tile_buf[ui_arena_get_loc_tile_index(arena, col, row)],
+			     tile_buf[ui_arena_get_loc_tile_index(self, col, row)],
 			     col * TILE_SIZE,
 			     row * TILE_SIZE);
 	}
     }
 
-  gtk_widget_queue_draw(GTK_WIDGET(arena));
+  gtk_widget_queue_draw(GTK_WIDGET(self->priv->arena));
 
   cairo_destroy(cr);
 }
@@ -236,10 +250,10 @@ ui_arena_update_status_unmarshal(gpointer data_wrapper[])
   // TODO: (orientation and position should be owned by MAP so that the map updates handle this)
   if(g_strcmp0("robot-turn", change->status_message) == 0)
     {
-      UIArena* arena = UI_ARENA(data_wrapper[0]);
-      cairo_t *cr = gdk_cairo_create((GTK_WIDGET(arena))->window);
+      UIArena* uiarena = UI_ARENA(data_wrapper[0]);
+      cairo_t *cr = gdk_cairo_create((GTK_WIDGET(uiarena->priv->arena))->window);
       ui_arena_draw_tile(cr,
-			 tile_buf[ui_arena_get_loc_tile_index(arena,
+			 tile_buf[ui_arena_get_loc_tile_index(uiarena,
 							      change->after_change.x,
 							      change->after_change.y)],
 			 change->after_change.x * TILE_SIZE,
@@ -292,7 +306,7 @@ GRobot *ui_arena_get_robot(UIArena *arena)
 }
 
 static void
-ui_arena_move_robot(UIArena *arena, gint from_x, gint from_y,
+ui_arena_move_robot(UIArena *self, gint from_x, gint from_y,
 	gint to_x, gint to_y)
 {
   gint bot_tile = TILE_ROBOT;
@@ -329,7 +343,7 @@ ui_arena_move_robot(UIArena *arena, gint from_x, gint from_y,
 		from_x, from_y, to_x, to_y);
     }
 
-  cairo_t *cr = gdk_cairo_create((GTK_WIDGET(arena))->window);
+  cairo_t *cr = gdk_cairo_create((GTK_WIDGET(self->priv->arena))->window);
 
   const static gint movement = TILE_SIZE / 16;
 
@@ -344,7 +358,7 @@ ui_arena_move_robot(UIArena *arena, gint from_x, gint from_y,
 			 from_x * TILE_SIZE + x_delta * i * movement,
 			 from_y * TILE_SIZE + y_delta * i * movement);
 
-      gtk_widget_queue_draw_area(GTK_WIDGET(arena),
+      gtk_widget_queue_draw_area(GTK_WIDGET(self->priv->arena),
 				 (from_x < to_x ? from_x : to_x) * TILE_SIZE,
 				 (from_y < to_y ? from_y : to_y) * TILE_SIZE,
 				 abs(from_x - to_x) * TILE_SIZE + TILE_SIZE,
@@ -385,6 +399,28 @@ void ui_arena_on_map_move(Map *map, gpointer param, gpointer data)
   gdk_threads_add_idle(G_SOURCE_FUNC(ui_arena_move_robot_marshal), data_wrapper);
 }
 
+static void
+ui_arena_map_filename_update(UIArena *self)
+{
+  gchar* mapfile = map_get_filename(self->priv->map);
+
+  if(NULL == mapfile)
+    mapfile = "No map loaded.";
+
+  gtk_label_set_text(self->priv->filelabel, mapfile);
+
+  g_free(mapfile);
+}
+
+static void
+ui_arena_on_map_update(Map *map, gpointer data)
+{
+  g_return_if_fail(IS_UI_ARENA(data));
+
+  gdk_threads_add_idle(G_SOURCE_FUNC(ui_arena_draw), data);
+  gdk_threads_add_idle(G_SOURCE_FUNC(ui_arena_map_filename_update), data);
+}
+
 void ui_arena_set_map(UIArena *arena, Map *map)
 {
   arena->priv->map = map;
@@ -392,6 +428,7 @@ void ui_arena_set_map(UIArena *arena, Map *map)
   gint num_rows = map_get_max_y(arena->priv->map);
   arena->priv->width = num_cols * TILE_SIZE;
   arena->priv->height = num_rows * TILE_SIZE + 32;
+  ui_arena_map_filename_update(arena);
 
   gtk_widget_set_size_request(GTK_WIDGET(arena), arena->priv->width,
 			      arena->priv->height);
@@ -411,4 +448,3 @@ ui_arena_new(Map *map, GRobot *robot)
 
   return GTK_WIDGET(arena);
 }
-
