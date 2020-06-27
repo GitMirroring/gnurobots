@@ -95,15 +95,6 @@ ui_arena_new()
 	return GTK_WIDGET(g_object_new(UI_TYPE_ARENA, NULL));
 }
 
-static void
-ui_arena_load_images()
-{
-  for(gint i = 0; i < TILE_LAST; i++)
-    {
-      tile_buf[i] = gdk_pixbuf_new_from_xpm_data(xpm[i]);
-    }
-}
-
 static gboolean
 ui_arena_expose(GtkWidget *widget, GdkEventExpose *event, UIArena *arena)
 {
@@ -135,7 +126,10 @@ ui_arena_init(UIArena *arena)
 static void
 ui_arena_class_init(UIArenaClass *klass)
 {
-  ui_arena_load_images();
+  for(gint i = 0; i < TILE_LAST; i++)
+    {
+      tile_buf[i] = gdk_pixbuf_new_from_xpm_data(xpm[i]);
+    }
   g_type_class_add_private(G_OBJECT_CLASS(klass),
 			   sizeof(UIArenaPrivate));
 }
