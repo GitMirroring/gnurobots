@@ -37,8 +37,6 @@
 #include <glib.h>
 #include <glib/gprintf.h>
 
-extern GRobot *robot;
-
 #define TILE_SIZE	16
 
 enum conn_signals
@@ -75,8 +73,6 @@ struct _UIArenaPrivate
 {
   Map *map;
   GRobot *robot;
-
-  GdkPixbuf *buf;
 
   int width;
   int height;
