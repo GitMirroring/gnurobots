@@ -35,7 +35,6 @@
 
 #include <stdlib.h>
 #include <glib.h>
-#include <glib/gprintf.h>
 
 #define TILE_SIZE	16
 
