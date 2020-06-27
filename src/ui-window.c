@@ -175,7 +175,7 @@ static GtkWidget *ui_window_menu()
   return(gtk_item_factory_get_widget(item_factory, "<GnurobotsMain>"));
 }
 
-static void ui_window_init(Map *map)
+static void ui_window_init(Map *map, GRobot *robot)
 {
   mainwin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
   g_signal_connect(G_OBJECT(mainwin), "destroy",
@@ -189,9 +189,8 @@ static void ui_window_init(Map *map)
   cmdwin = ui_cmdwin_new();
   /* ^so that's needed before guile can start... */
 
-  arena = ui_arena_new();
+  arena = ui_arena_new(map, robot);
   statustab = ui_status_new();
-  ui_arena_set_map(UI_ARENA(arena), map);
 
   //  ui_choose_file(self, "Select Map File");
 }
@@ -218,13 +217,13 @@ static void ui_window_postinit()
 	gtk_widget_show(mainwin);
 }
 
-gboolean ui_gui_init(Map *map)
+gboolean ui_gui_init(Map *map, GRobot *robot)
 {
   gdk_threads_init();
   gdk_threads_enter();
   gtk_init(0, NULL);
 
-  ui_window_init(map);
+  ui_window_init(map, robot);
   
   gdk_threads_leave();
 
@@ -237,7 +236,6 @@ void ui_gui_main(GRobot *robot)
 	ui_window_postinit();
 	/* draw the map */
 	ui_arena_draw(UI_ARENA(arena));
-	ui_arena_set_robot(UI_ARENA(arena), robot);
 	ui_status_set_robot(UI_STATUS(statustab), robot);
 	gtk_main();
         gdk_threads_leave();

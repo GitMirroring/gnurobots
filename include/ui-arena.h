@@ -58,7 +58,7 @@ GType ui_arena_get_type(void) G_GNUC_CONST;
 
 /* Constructor */
 
-GtkWidget *ui_arena_new();
+GtkWidget *ui_arena_new(Map *map, GRobot *robot);
 
 /* Methods */
 

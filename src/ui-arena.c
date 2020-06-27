@@ -85,12 +85,6 @@ struct _UIArenaPrivate
 
 G_DEFINE_TYPE(UIArena, ui_arena, GTK_TYPE_DRAWING_AREA)
 
-GtkWidget *
-ui_arena_new()
-{
-	return GTK_WIDGET(g_object_new(UI_TYPE_ARENA, NULL));
-}
-
 static gboolean
 ui_arena_expose(GtkWidget *widget, GdkEventExpose *event, UIArena *arena)
 {
@@ -404,3 +398,17 @@ void ui_arena_set_map(UIArena *arena, Map *map)
   arena->priv->connected_signals[MAP_UPDATE] = g_signal_connect(map, "map-update", G_CALLBACK(ui_arena_on_map_update), arena);
   arena->priv->connected_signals[MAP_MOVE] = g_signal_connect(map, "map-move",   G_CALLBACK(ui_arena_on_map_move),   arena);
 }
+
+GtkWidget *
+ui_arena_new(Map *map, GRobot *robot)
+{
+  UIArena* arena = UI_ARENA(g_object_new(UI_TYPE_ARENA, NULL));
+
+  if(NULL != map)
+    ui_arena_set_map(arena, map);
+  if(NULL != robot)
+    ui_arena_set_robot(arena, robot);
+
+  return GTK_WIDGET(arena);
+}
+

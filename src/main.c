@@ -295,7 +295,7 @@ int main(int argc, char **argv)
 		    ROBOT);
 
 	g_printf("Loading GTK Interface ... Please wait\n\n");
-	ui_gui_init(map);
+	ui_gui_init(map, robot);
 
 	g_signal_connect(G_OBJECT(robot), "death", G_CALLBACK(death), NULL);
 
