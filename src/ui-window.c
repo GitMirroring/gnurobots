@@ -85,10 +85,12 @@ static void on_ui_window_map_load_file(GtkWidget *widget, gpointer data)
     {
       g_print("Loading map: %s\n", map_filename);
       Map *map = ui_arena_get_map(UI_ARENA(arena));
+      GRobot *robot = ui_status_get_robot(UI_STATUS(statustab));
+      gint x, y, orientation;
+      gboolean bot_loc_found = map_find_thing(map, robot, &x, &y, &orientation);
       map_load_filename(map, map_filename);
-      GRobot *robot = ui_arena_get_robot(UI_ARENA(arena));
-      if(NULL != robot) {
-	map_set_loc(map, g_robot_get_position_x(robot), g_robot_get_position_y(robot), ROBOT);
+      if(NULL != robot && bot_loc_found) {
+	map_place_thing(map, x, y, ROBOT, orientation, robot);
       }
     }
 }
@@ -184,7 +186,7 @@ static void ui_window_init(Map *map, GRobot *robot)
   cmdwin = ui_cmdwin_new();
   /* ^so that's needed before guile can start... */
 
-  arena = ui_arena_new(map, robot);
+  arena = ui_arena_new(map);
   statustab = ui_status_new();
 }
 

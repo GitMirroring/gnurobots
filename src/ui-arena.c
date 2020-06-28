@@ -20,7 +20,6 @@
 
 #include "configs.h"
 #include "map.h"
-#include "grobot.h"
 
 #include "xpm/space.xpm"
 #include "xpm/food.xpm"
@@ -42,7 +41,6 @@ enum conn_signals
 {
 	MAP_UPDATE,
 	MAP_MOVE,
-	ROBOT_UPDATE,
 	LAST_CONN_SIGNAL
 };
 
@@ -74,7 +72,6 @@ struct _UIArenaPrivate
   GtkLabel *filelabel;
 
   Map *map;
-  GRobot *robot;
 
   int width;
   int height;
@@ -191,7 +188,7 @@ ui_arena_get_loc_tile_index(UIArena *self, gint x, gint y)
       retval = TILE_BADDIE;
       break;
     case ROBOT:
-      switch(g_robot_get_dir(self->priv->robot))
+      switch(map_get_thing_orientation(self->priv->map, x, y))
 	{
 	case NORTH:
 	  retval = TILE_ROBOT_NORTH;
@@ -207,7 +204,8 @@ ui_arena_get_loc_tile_index(UIArena *self, gint x, gint y)
 	  break;
 	default:
 	  retval = TILE_ROBOT;
-	  g_warning("ui_arena_get_loc_tile_index: unexpected robot dir %d", g_robot_get_dir(self->priv->robot));
+	  g_warning("ui_arena_get_loc_tile_index: unexpected robot dir %d",
+		    map_get_thing_orientation(self->priv->map, x, y));
 	}
       break;
     default:
@@ -239,69 +237,6 @@ ui_arena_draw(UIArena *self)
   gtk_widget_queue_draw(GTK_WIDGET(self->priv->arena));
 
   cairo_destroy(cr);
-}
-
-void
-ui_arena_update_status_unmarshal(gpointer data_wrapper[])
-{
-  GRobot_change *change = data_wrapper[1];
-  // Probably only needed for turning right now
-  // TODO: (orientation and position should be owned by MAP so that the map updates handle this)
-  if(g_strcmp0("robot-turn", change->status_message) == 0)
-    {
-      UIArena* uiarena = UI_ARENA(data_wrapper[0]);
-      cairo_t *cr = gdk_cairo_create((GTK_WIDGET(uiarena->priv->arena))->window);
-      ui_arena_draw_tile(cr,
-			 tile_buf[ui_arena_get_loc_tile_index(uiarena,
-							      change->after_change.x,
-							      change->after_change.y)],
-			 change->after_change.x * TILE_SIZE,
-			 change->after_change.y * TILE_SIZE);
-
-      cairo_destroy(cr);
-    }
-
-  g_free(change);
-  g_free(data_wrapper);
-}
-
-void
-ui_arena_on_stats_update(GRobot *robot, gpointer param, gpointer data)
-{
-  g_return_if_fail(IS_UI_ARENA(data));
-  /* TODO: this check currently won't work because G_IS_ROBOT isn't fully defined in grobot.h
-  g_return_if_fail(G_IS_ROBOT(robot)); */
-
-  gpointer* data_wrapper;
-  data_wrapper = g_malloc(sizeof(gpointer) * 2);
-  data_wrapper[0] = data;
-  data_wrapper[1] = g_memdup(param, sizeof(GRobot_change));
-
-  gdk_threads_add_idle(G_SOURCE_FUNC(ui_arena_update_status_unmarshal), data_wrapper);
-}
-
-void
-ui_arena_set_robot(UIArena *arena, GRobot *robot)
-{
-  g_return_if_fail(IS_UI_ARENA(arena));
-  g_return_if_fail(G_IS_ROBOT(robot));
-
-  arena->priv->robot = g_object_ref(robot);
-  /* TODO: could use this function to place the robot in its initial position */
-  gtk_widget_set_size_request(GTK_WIDGET(arena), arena->priv->width,
-			      arena->priv->height);
-  arena->priv->connected_signals[ROBOT_UPDATE] =
-    g_signal_connect(robot,
-		     "robot-stats-update",
-		     G_CALLBACK(ui_arena_on_stats_update),
-		     arena);
-}
-
-GRobot *ui_arena_get_robot(UIArena *arena)
-{
-  g_return_val_if_fail(IS_UI_ARENA(arena), NULL);
-
-  return(arena->priv->robot);
 }
 
 static void
@@ -434,14 +369,12 @@ void ui_arena_set_map(UIArena *arena, Map *map)
 }
 
 GtkWidget *
-ui_arena_new(Map *map, GRobot *robot)
+ui_arena_new(Map *map)
 {
   UIArena* arena = UI_ARENA(g_object_new(UI_TYPE_ARENA, NULL));
 
   if(NULL != map)
     ui_arena_set_map(arena, map);
-  if(NULL != robot)
-    ui_arena_set_robot(arena, robot);
 
   return GTK_WIDGET(arena);
 }

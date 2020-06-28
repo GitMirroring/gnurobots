@@ -91,6 +91,7 @@ gboolean map_place_thing(Map *self, gint x, gint y, gint thing_type,
 gboolean map_thing_turn_clockwise(Map *self, gint x, gint y, gint num_turns);
 gboolean map_move(Map *self, gint origin_x, gint origin_y,
 		  gint dest_x, gint dest_y);
+gint     map_get_thing_orientation(Map *self, gint x, gint y);
 
 /* Inquiry */
 

@@ -22,7 +22,6 @@
 #include <gtk/gtk.h>
 
 #include "map.h"
-#include "grobot.h"
 
 G_BEGIN_DECLS
 
@@ -58,7 +57,7 @@ GType ui_arena_get_type(void) G_GNUC_CONST;
 
 /* Constructor */
 
-GtkWidget *ui_arena_new(Map *map, GRobot *robot);
+GtkWidget *ui_arena_new(Map *map);
 
 /* Methods */
 
@@ -66,9 +65,6 @@ void    ui_arena_draw      (UIArena *arena);
 
 void    ui_arena_set_map   (UIArena *arena, Map *map);
 Map    *ui_arena_get_map   (UIArena *self);
-
-void    ui_arena_set_robot (UIArena *arena, GRobot *robot);
-GRobot *ui_arena_get_robot (UIArena *arena);
 
 G_END_DECLS
 
