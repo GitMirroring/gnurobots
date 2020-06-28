@@ -38,11 +38,14 @@ G_BEGIN_DECLS
 typedef struct _Map Map;
 typedef struct _MapClass MapClass;
 
+typedef struct _MapLoc MapLoc;
+
 struct _Map {
   GObject 	object;
 
   /* The actual Map all values should be treated as private */
-  gint 		**_map;
+  MapLoc 	**_map;
+  //  gint  	**_map;
   gint          max_x;
   gint          max_y;
   gboolean      mass_update;
@@ -63,21 +66,43 @@ struct _MapMove {
   gint dest_y;
 };
 
+/* Helper function to generate a new map */
+Map *    map_new_blank (gint max_x, gint max_y);
+
 /* Our object methods */
 
-gint map_get_max_x(Map *self);
-gint map_get_max_y(Map *self);
-
+/* Methods for Mass Update and Load */
+gboolean map_init_map(Map *self);
 gboolean map_load_filename(Map *self, const gchar *filename);
 
-gboolean map_set_loc(Map *self, gint x, gint y, gchar thingchar);
-gboolean map_move(Map *self, gint origin_x, gint origin_y, gint dest_x, gint dest_y);
-gchar map_get_loc(Map *self, gint x, gint y);
-gboolean map_init_map(Map *self);
-gchar* map_get_filename(Map *self);
+gint     map_get_max_x(Map *self);
+gint     map_get_max_y(Map *self);
 
-/* Helper function to generate a new map */
-Map *map_new_blank (gint max_x, gint max_y);
+/* Set and Get Locations as Walls or Spaces */
+
+gboolean map_set_loc(Map *self, gint x, gint y, gboolean is_wall);
+gboolean map_get_loc(Map *self, gint x, gint y);
+
+/* Manipulating Things in Locations */
+
+gboolean map_remove_thing(Map *self, gint x, gint y);
+gboolean map_place_thing(Map *self, gint x, gint y, gint thing_type,
+			 gint orientation, gpointer thing);
+gboolean map_thing_turn_clockwise(Map *self, gint x, gint y, gint num_turns);
+gboolean map_move(Map *self, gint origin_x, gint origin_y,
+		  gint dest_x, gint dest_y);
+
+/* Inquiry */
+
+gchar    map_get_loc_thing_char(Map *self, gint x, gint y);
+gboolean map_find_thing(Map *self, gpointer thing,
+			gint* x, gint* y, gint* orientation);
+gchar*   map_get_filename(Map *self);
+
+/* Helper function for dealing with direction logic */
+gboolean map_compute_clockwise_turn(gint orientation, gint num_turns);
+gboolean map_compute_facing_coords(gint from_x, gint from_y, gint orientation,
+				   gint* facing_x, gint* facing_y);
 
 G_END_DECLS
 

@@ -284,15 +284,12 @@ int main(int argc, char **argv)
 
 	g_printf("%s: Initializing robot\n", argv[0]);
 	/* Create a robot Object */
-	robot = g_robot_new(1, 1, EAST, 0, robot_energy, robot_shields, 0, 0, map);
+	robot = g_robot_new(robot_energy, robot_shields, 0, 0, map);
 
 	g_assert(robot != NULL);
 
 	/* ensure the robot is placed properly */
-	map_set_loc(map,
-		    g_robot_get_position_x(robot),
-		    g_robot_get_position_y(robot),
-		    ROBOT);
+	map_place_thing(map, 1, 1, ROBOT, EAST, robot);
 
 	g_printf("Loading GTK Interface ... Please wait\n\n");
 	ui_gui_init(map, robot);

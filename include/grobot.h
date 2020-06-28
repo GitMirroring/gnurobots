@@ -84,8 +84,8 @@ struct _GRobot_change {
 GType g_robot_get_type(void) G_GNUC_CONST;
 
 /* Our object functions */
-GRobot* g_robot_new(int x, int y, int dir, long score, long energy,
-        long shield, long units, long shots, Map *map);
+GRobot* g_robot_new(long energy, long shield, long units, long shots,
+		    Map *map);
 
 gboolean    g_robot_turn            (GRobot *robot, gint num_turns);
 gboolean    g_robot_move            (GRobot *robot, gint steps);

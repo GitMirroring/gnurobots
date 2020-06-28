@@ -36,6 +36,21 @@ enum
 static guint map_signals[LAST_SIGNAL] = {0};
 static gboolean map_update_signal_set = FALSE;
 
+struct _MapThing
+{
+  gchar    thing_type;
+  gint     thing_orientation;
+  gpointer thing;
+};
+typedef struct _MapThing MapThing;
+
+struct _MapLoc
+{
+  gboolean  is_wall;
+  MapThing* thing;
+};
+typedef struct _MapLoc MapLoc;
+
 static void
 map_constructed (GObject *obj)
 {
@@ -102,7 +117,8 @@ map_class_init (MapClass *klass)
   map_update_signal_set = TRUE;
 }
 
-gboolean map_init_map(Map *self)
+gboolean
+map_init_map(Map *self)
 {
   g_return_val_if_fail(G_IS_MAP(self), FALSE);
   g_return_val_if_fail(NULL != self, FALSE);
@@ -125,11 +141,11 @@ gboolean map_init_map(Map *self)
     }
 
   /* Allocate the according to the new size */
-  self->_map = g_malloc (max_x * sizeof (gint **));
+  self->_map = g_malloc0 (max_x * sizeof (MapLoc **));
 
   for (guint x = 0; x < max_x; x++)
     {
-      self->_map[x] = g_malloc (max_y * sizeof (gint));
+      self->_map[x] = g_malloc0 (max_y * sizeof (MapLoc));
     }
 
   /* Set Reasonable Starting Values (all walls) */
@@ -138,7 +154,7 @@ gboolean map_init_map(Map *self)
     {
       for (guint y = 0; y < max_y; y++)
 	{
-	  map_set_loc(self, x, y, WALL);
+	  map_set_loc(self, x, y, TRUE);
 	}
     }
   self->mass_update = FALSE;
@@ -156,37 +172,79 @@ map_init (Map *self)
 }
 
 gboolean
-map_set_loc(Map *self, gint x, gint y, gchar thingchar)
+map_remove_thing(Map *self, gint x, gint y)
 {
   g_return_val_if_fail(G_IS_MAP(self), FALSE);
   g_return_val_if_fail(NULL != self, FALSE);
-  
+
+  gboolean retval = FALSE;
+  if(x >= 0 && x < map_get_max_x(self) &&
+     y >= 0 && y < map_get_max_y(self))
+    {
+      g_free(self->_map[x][y].thing);
+      self->_map[x][y].thing = NULL;
+      retval = TRUE;
+    }
+  else
+    {
+      g_error("Map reference out of range x: %d (max %d); y: %d (max %d)\n",
+	      x, map_get_max_x(self), y, map_get_max_y(self));
+    }
+
+  if(retval && ! self->mass_update)
+    g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
+  return retval;
+}
+
+gboolean
+map_place_thing(Map *self, gint x, gint y,
+		gint thing_type, gint orientation, gpointer thing)
+{
+  g_return_val_if_fail(G_IS_MAP(self), FALSE);
+  g_return_val_if_fail(NULL != self, FALSE);
+
+  gboolean retval = FALSE;
+  if(x >= 0 && x < map_get_max_x(self) &&
+     y >= 0 && y < map_get_max_y(self))
+    {
+      if(self->_map[x][y].thing == NULL)
+	{
+	  self->_map[x][y].thing = g_malloc(sizeof(MapThing));
+	}
+      self->_map[x][y].thing->thing_type = thing_type;
+      self->_map[x][y].thing->thing_orientation = orientation;
+      self->_map[x][y].thing->thing = thing;
+      retval = TRUE;
+    }
+  else
+    {
+      g_error("Map reference out of range x: %d (max %d); y: %d (max %d)\n",
+	      x, map_get_max_x(self), y, map_get_max_y(self));
+    }
+
+  if(retval && ! self->mass_update)
+    g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
+  return retval;
+}
+
+gboolean
+map_set_loc(Map *self, gint x, gint y, gboolean is_wall)
+{
+  g_return_val_if_fail(G_IS_MAP(self), FALSE);
+  g_return_val_if_fail(NULL != self, FALSE);
+
   gboolean retval = TRUE;
 
   if(x >= 0 && x < map_get_max_x(self) &&
      y >= 0 && y < map_get_max_y(self))
     {
-      switch (thingchar)
-	{
-	case SPACE:
-	case WALL:
-	case BADDIE:
-	case PRIZE:
-	case FOOD:
-	case ROBOT:
-	  self->_map[x][y] = thingchar;
-	  break;
-	default:
-	  /* not a valid map char */
-	  retval = FALSE;
-	  break;
-	}
+      self->_map[x][y].is_wall = is_wall ? TRUE : FALSE;
     }
   else
     {
-      g_printerr("Map reference out of range x: %d (max %d); y: %d (max %d)\n",
-		 x, map_get_max_x(self), y, map_get_max_y(self));
-      exit(EXIT_FAILURE);
+      g_error("Map reference out of range x: %d (max %d); y: %d (max %d)\n",
+	      x, map_get_max_x(self), y, map_get_max_y(self));
+      retval = FALSE;
     }
 
   if(retval && ! self->mass_update)
@@ -207,23 +265,16 @@ map_move(Map *self, gint origin_x, gint origin_y, gint dest_x, gint dest_y)
 
   self->mass_update = TRUE;
   gboolean retval = FALSE;
-  gchar thing = map_get_loc(self, origin_x, origin_y);
-  if(map_set_loc(self, origin_x, origin_y, SPACE))
-    {
-      retval = map_set_loc(self, dest_x, dest_y, thing);
-      if(!retval)
-	{ // If we got here, the first map_set_loc succeeded, but
-	  // we're now not going to be able to complete the move and
-	  // emit a map-move event.  We'll emit the update signal so
-	  // clients can know something happened.
-	  g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
-	}
-    }
+  g_free(self->_map[dest_x][dest_y].thing);
+  self->_map[dest_x][dest_y].thing = self->_map[origin_x][origin_y].thing;
+  self->_map[origin_x][origin_y].thing = NULL;
+  retval = TRUE;
 
   if(retval)
     {
       MapMove *move = g_malloc(sizeof(MapMove));
-      move->thing = thing;
+
+      move->thing = map_get_loc(self, dest_x, dest_y);
       move->origin_x = origin_x;
       move->origin_y = origin_y;
       move->dest_x = dest_x;
@@ -236,30 +287,149 @@ map_move(Map *self, gint origin_x, gint origin_y, gint dest_x, gint dest_y)
   return(retval);
 }
 
-gchar
+gboolean
 map_get_loc(Map *self, gint x, gint y)
 {
-  if(! G_IS_MAP(self))
-    {
-      g_printerr("map_get_loc attempted on non-map\n");
-      exit(EXIT_FAILURE);
-    }
-  if(NULL == self)
-    {
-      g_printerr("map_get_loc attempted on NULL map\n");
-      exit(EXIT_FAILURE);
-    }
+  g_return_val_if_fail(G_IS_MAP(self), -1);
+  g_return_val_if_fail(NULL != self, -1);
 
   if(x >= 0 && x < map_get_max_x(self) &&
      y >= 0 && y < map_get_max_y(self))
     {
-      return(self->_map[x][y]);
+      return(self->_map[x][y].is_wall);
     }
   else
     {
       g_printerr("Map reference out of range x: %d (max %d); y: %d (max %d)\n",
 		 x, map_get_max_x(self), y, map_get_max_y(self));
       exit(EXIT_FAILURE);
+    }
+}
+
+gint
+map_get_thing_orientation(Map *self, gint x, gint y)
+{
+  g_return_val_if_fail(G_IS_MAP(self), -1);
+  g_return_val_if_fail(NULL != self, -1);
+
+  if(x >= 0 && x < map_get_max_x(self) &&
+     y >= 0 && y < map_get_max_y(self))
+    {
+      if(NULL == self->_map[x][y].thing)
+	{
+	  g_warning("map_get_thing_orientation: orientation requested for location that does not have anything in it (%d, %d)", x, y);
+	  return(-1);
+	}
+      else
+	{
+	  return(self->_map[x][y].thing->thing_orientation);
+	}
+    }
+  else
+    {
+      g_printerr("Map reference out of range x: %d (max %d); y: %d (max %d)\n",
+		 x, map_get_max_x(self), y, map_get_max_y(self));
+      exit(EXIT_FAILURE);
+    }
+}
+
+gboolean
+map_find_thing(Map *self, gpointer thing, gint* x, gint *y, gint *orientation)
+{
+  g_return_val_if_fail(G_IS_MAP(self), -1);
+  g_return_val_if_fail(NULL != self, -1);
+
+  if(NULL == thing)
+    return FALSE; // Not being asked to do anything
+
+  gboolean found = FALSE;
+  for(gint iter_x = 0; iter_x < map_get_max_x(self) && ! found; iter_x++)
+    {
+      for(gint iter_y = 0; iter_y < map_get_max_y(self) && ! found; iter_y++)
+	{
+	  if(NULL != self->_map[iter_x][iter_y].thing)
+	    {
+	      if(thing == self->_map[iter_x][iter_y].thing->thing)
+		{
+		  found = TRUE;
+		  if(NULL != x)
+		    *x = iter_x;
+		  if(NULL != y)
+		    *y = iter_y;
+		  if(NULL != orientation)
+		    *orientation =
+		      map_get_thing_orientation(self, iter_x, iter_y);
+		}
+	    }
+	}
+    }
+  return found;
+}
+
+gint
+map_compute_clockwise_turn(gint orientation, gint num_turns)
+{
+  if(orientation < 0 || orientation > 3)
+    g_warning("map_compute_clockwise_turn given an out of range orientation %d", orientation);
+
+  gint new_dir = (orientation + num_turns) % 4;
+  if (new_dir < 0)
+    {
+      /* Get a positive orientation by doing a full 4 turns clockwise */
+      new_dir = new_dir + 4;
+    }
+  g_assert(new_dir >= 0 && new_dir < 4);
+
+  return new_dir;
+}
+
+gboolean
+map_thing_turn_clockwise(Map *self, gint x, gint y, gint num_turns)
+{
+  g_return_val_if_fail(G_IS_MAP(self), FALSE);
+
+  gint orientation = map_get_thing_orientation(self, x, y);
+
+  if(-1 == orientation)
+    return FALSE; // Did not find anything to rotate in this location.
+
+  if(num_turns == 0)
+    return TRUE;
+
+  self->_map[x][y].thing->thing_orientation = map_compute_clockwise_turn(orientation, num_turns);
+
+  // TODO: mod the update signal to say what got update to reduce map redraws
+  g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
+
+  return TRUE;
+}
+
+gchar
+map_get_loc_thing_char(Map *self, gint x, gint y)
+{
+  g_return_val_if_fail(G_IS_MAP(self), -1);
+  g_return_val_if_fail(NULL != self, -1);
+
+  if(x >= 0 && x < map_get_max_x(self) &&
+     y >= 0 && y < map_get_max_y(self))
+    {
+      if(NULL == self->_map[x][y].thing)
+	{
+	  if(map_get_loc(self, x, y))
+	    return(WALL);
+	  else
+	    return(SPACE);
+	}
+      else
+	{
+	  return(self->_map[x][y].thing->thing_type);
+	}
+    }
+  else
+    {
+      g_error("Map reference out of range x: %d (max %d); y: %d (max %d)\n",
+		 x, map_get_max_x(self), y, map_get_max_y(self));
+      return -1;
     }
 }
 
@@ -288,15 +458,35 @@ map_load_stream (Map *self, FILE *stream)
       {
 	// flush data past the max col size of the map
       }
-    else if(map_set_loc(self, col, row, ch))
+    else
       {
+	switch(ch)
+	  {
+	  case SPACE:
+	    map_set_loc(self, col, row, FALSE);
+	    map_remove_thing(self, col, row);
+	    break;
+	  case WALL:
+	    map_set_loc(self, col, row, TRUE);
+	    map_remove_thing(self, col, row);
+	    break;
+	  case BADDIE:
+	  case PRIZE:
+	  case FOOD:
+	    map_set_loc(self, col, row, FALSE);
+	    map_place_thing(self, col, row, ch, NORTH, NULL);
+	    break;
+	  case ROBOT:
+	    map_set_loc(self, col, row, FALSE);
+	    map_place_thing(self, col, row, ch, EAST, NULL);
+	    break;
+	  default:
+	    g_error("map_load_stream: Unknown character in file: %d", ch);
+	    map_set_loc(self, col, row, FALSE);
+	    map_remove_thing(self, col, row);
+	  }
 	++col;
       }
-    else if(map_set_loc(self, col, row, SPACE)) /* not a valid map char, but we'll add a space anyway */
-      {
-	++col;
-      }
-
     if (row >= max_y) /* the map is filled */
       break;
   }             /* while fgetc */
@@ -305,7 +495,8 @@ map_load_stream (Map *self, FILE *stream)
   g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
 }
 
-static gboolean map_set_max_x(Map *self, const gint max_x)
+static gboolean
+map_set_max_x(Map *self, const gint max_x)
 {
   g_return_val_if_fail(G_IS_MAP (self), FALSE);
   g_return_val_if_fail(NULL == self->_map, FALSE);
@@ -315,7 +506,8 @@ static gboolean map_set_max_x(Map *self, const gint max_x)
   return(TRUE);
 }
 
-static gboolean map_set_max_y(Map *self, const gint max_y)
+static gboolean
+map_set_max_y(Map *self, const gint max_y)
 {
   g_return_val_if_fail(G_IS_MAP (self), FALSE);
   g_return_val_if_fail(NULL == self->_map, FALSE);
@@ -325,16 +517,18 @@ static gboolean map_set_max_y(Map *self, const gint max_y)
   return(TRUE);
 }
 
-gboolean map_get_max_x(Map *self)
+gint
+map_get_max_x(Map *self)
 {
-  g_return_val_if_fail(G_IS_MAP (self), FALSE);
+  g_return_val_if_fail(G_IS_MAP (self), -1);
 
   return(self->max_x);
 }
 
-gboolean map_get_max_y(Map *self)
+gint
+map_get_max_y(Map *self)
 {
-  g_return_val_if_fail(G_IS_MAP (self), FALSE);
+  g_return_val_if_fail(G_IS_MAP (self), -1);
 
   return(self->max_y);
 }
@@ -344,7 +538,7 @@ map_new_blank (gint num_rows, gint num_cols)
 {
   if(num_rows < 1 || num_cols < 1)
     {
-      g_printerr("map_new_blank: invalid values given for num_rows and/or num_cols (%d, %d)\n", num_rows, num_cols);
+      g_error("map_new_blank: invalid values given for num_rows and/or num_cols (%d, %d)\n", num_rows, num_cols);
       return(NULL);
     }
   
@@ -353,7 +547,7 @@ map_new_blank (gint num_rows, gint num_cols)
      map_set_max_y(map, num_rows))
     map_init_map(map);
   else
-    g_printerr("Failed to initialize map.\n");
+    g_error("map_new_blank: Failed to initialize map.\n");
 
   return(map);
 }
@@ -389,9 +583,53 @@ map_load_filename (Map *self, const gchar *map_file)
   }
 }
 
-gchar* map_get_filename(Map *self)
+gchar*
+map_get_filename(Map *self)
 {
   g_return_val_if_fail(G_IS_MAP (self), NULL);
 
   return(g_strdup(self->map_filename));
+}
+
+gboolean
+map_compute_facing_coords(gint from_x, gint from_y, gint orientation, gint* facing_x, gint* facing_y)
+{
+  gboolean retval = FALSE;
+  if(NULL != facing_x)
+    *facing_x = -1;
+  if(NULL != facing_y)
+    *facing_y = -1;
+
+  switch (orientation)
+    {
+    case NORTH:				/* N */
+      if(NULL != facing_y)
+	*facing_y = from_y - 1;
+      if(NULL != facing_x)
+	*facing_x = from_x;
+      retval = TRUE;
+      break;
+    case EAST:					/* E */
+      if(NULL != facing_x)
+	*facing_x = from_x + 1;
+      if(NULL != facing_y)
+	*facing_y = from_y;
+      retval = TRUE;
+      break;
+    case SOUTH:				/* S */
+      if(NULL != facing_y)
+	*facing_y = from_y + 1;
+      if(NULL != facing_x)
+	*facing_x = from_x;
+      retval = TRUE;
+      break;
+    case WEST:					/* W */
+      if(NULL != facing_x)
+	*facing_x = from_x - 1;
+      if(NULL != facing_y)
+	*facing_y = from_y;
+      retval = TRUE;
+      break;
+    }
+  return retval;
 }

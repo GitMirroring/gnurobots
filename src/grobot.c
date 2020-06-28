@@ -37,9 +37,6 @@ enum robot_signals
 enum robot_stats
 {
 	ARG_0,
-	ARG_POS_X,
-	ARG_POS_Y,
-	ARG_DIRECTION,
 	ARG_SCORE,
 	ARG_ENERGY,
 	ARG_SHIELDS,
@@ -85,24 +82,6 @@ static void g_robot_class_init(GRobotClass *klass)
 	gobject_class->finalize = g_robot_finalize;
 	gobject_class->set_property = g_robot_set_property;
 	gobject_class->get_property = g_robot_get_property;
-
-	g_object_class_install_property(G_OBJECT_CLASS(klass), ARG_POS_X,
-		g_param_spec_int("x",
-			"x",
-			"X co-ordinate of current Position of the Robot",
-			G_MININT, G_MAXINT, 0, G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
-
-	g_object_class_install_property(G_OBJECT_CLASS(klass), ARG_POS_Y,
-		g_param_spec_int("y",
-			"y",
-			"y co-ordinate of current Position of the Robot",
-			G_MININT, G_MAXINT, 0, G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
-
-	g_object_class_install_property(G_OBJECT_CLASS(klass), ARG_DIRECTION,
-		g_param_spec_int("direction",
-			"direction",
-			"current Direction of the Robot",
-			G_MININT, G_MAXINT, 0, G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 
 	g_object_class_install_property(G_OBJECT_CLASS(klass), ARG_SCORE,
 		g_param_spec_long("score",
@@ -178,15 +157,6 @@ g_robot_set_property(GObject *object, guint prop_id, const GValue *value,
 
 	switch (prop_id)
 	{
-	case ARG_POS_X:
-		robot->priv->x = g_value_get_int(value);
-		break;
-	case ARG_POS_Y:
-		robot->priv->y = g_value_get_int(value);
-		break;
-	case ARG_DIRECTION:
-		robot->priv->dir = g_value_get_int(value);
-		break;
 	case ARG_SCORE:
 		robot->priv->score = g_value_get_long(value);
 		break;
@@ -238,15 +208,6 @@ g_robot_get_property(GObject *object, guint prop_id, GValue *value,
 
 	switch (prop_id)
 	{
-	case ARG_POS_X:
-		g_value_set_int(value, robot->priv->x);
-		break;
-	case ARG_POS_Y:
-		g_value_set_int(value, robot->priv->y);
-		break;
-	case ARG_DIRECTION:
-		g_value_set_int(value, robot->priv->dir);
-		break;
 	case ARG_SCORE:
 		g_value_set_long(value, robot->priv->score);
 		break;
@@ -271,15 +232,12 @@ g_robot_get_property(GObject *object, guint prop_id, GValue *value,
 	}
 }
 
-GRobot *g_robot_new(gint x, gint y, gint dir, glong score, glong energy,
-	glong shields, glong units, glong shots, Map *map)
+GRobot *g_robot_new(glong energy, glong shields, glong units, glong shots,
+		    Map *map)
 {
 
 	return G_ROBOT(g_object_new(g_robot_get_type(),
-			"x", x,
-			"y", y,
-			"direction", dir,
-			"score", score,
+			"score", 0,
 			"energy", energy,
 			"shields", shields,
 			"units", units,
@@ -317,7 +275,9 @@ g_robot_get_dir(GRobot *self)
 {
   g_return_val_if_fail(G_IS_ROBOT(self), -1);
 
-  return(self->priv->dir);
+  gint orientation = -1;
+  map_find_thing(self->map, self, NULL, NULL, &orientation);
+  return orientation;
 }
 
 gint
@@ -325,7 +285,9 @@ g_robot_get_position_x(GRobot *self)
 {
   g_return_val_if_fail(G_IS_ROBOT(self), -1);
 
-  return(self->priv->x);
+  gint x = -1;
+  map_find_thing(self->map, self, &x, NULL, NULL);
+  return x;
 }
 
 gint
@@ -333,7 +295,9 @@ g_robot_get_position_y(GRobot *self)
 {
   g_return_val_if_fail(G_IS_ROBOT(self), -1);
 
-  return(self->priv->y);
+  gint y = -1;
+  map_find_thing(self->map, self, NULL, &y, NULL);
+  return y;
 }
 
 glong
@@ -403,15 +367,6 @@ g_robot_stats_update(GRobot *self,
 
       switch (arg_stat)
 	{
-	case ARG_POS_X:
-	  self->priv->x = arg_value;
-	  break;
-	case ARG_POS_Y:
-	  self->priv->y = arg_value;
-	  break;
-	case ARG_DIRECTION:
-	  self->priv->dir = arg_value;
-	  break;
 	case ARG_SCORE:
 	  self->priv->score = arg_value;
 	  break;
@@ -454,24 +409,22 @@ gboolean g_robot_turn(GRobot *self, gint num_turns)
   if(num_turns == 0)
     return TRUE;
 
-  gint turn = 1;
+  gint x, y, orientation;
+
+  if(!map_find_thing(self->map, self, &x, &y, &orientation))
+    {
+      g_warning("g_robot_turn: robot not found on map.");
+      return FALSE;
+    }
+
+  gint turn = 1; /* Compute one turn so we can check energy each time. */
   if(num_turns < 0)
     turn = turn * -1;
 
-  gint new_dir;
-  if (num_turns < 0)
-    {
-      /* Turning 1 counter-clockwise way is equivalent to 3 turns clockwise */
-      new_dir = (self->priv->dir + 3) % 4; 
-    }
-  else
-    {
-      new_dir = (self->priv->dir + 1) % 4; 
-    }
-  g_assert(new_dir >= 0 && new_dir < 4);
+  if(!map_thing_turn_clockwise(self->map, x, y, turn))
+    return FALSE;
 
-  g_robot_stats_update(self, "robot-turn", 4,
-		       ARG_DIRECTION, new_dir,
+  g_robot_stats_update(self, "robot-turn", 2,
 		       ARG_ENERGY, self->priv->energy - 1);
 
   return(g_robot_turn(self, num_turns - turn));
@@ -488,53 +441,24 @@ gboolean g_robot_move(GRobot *robot, gint steps)
     return TRUE;
 
   gboolean retval = FALSE;
-  gint x_to, y_to;
-  gint dx = 0, dy = 0;
 
   /* determine changes to x,y */
-
-  switch (robot->priv->dir)
-    {
-    case NORTH:				/* N */
-      dx = 0;
-      dy = -1 * sign(steps);
-      break;
-    case EAST:					/* E */
-      dx = sign(steps);
-      dy = 0;
-      break;
-    case SOUTH:				/* S */
-      dx = 0;
-      dy = sign(steps);
-      break;
-    case WEST:					/* W */
-      dx = -1 * sign(steps);
-      dy = 0;
-      break;
-    }
-
-  /* Move the robot */
-  /* Arguably this should use energy even if steps=0, but it doesn't... */
-
-  /* check for a space */
-  x_to = robot->priv->x + dx;
-  y_to = robot->priv->y + dy;
+  gint x_to, y_to, x, y, orientation;
+  map_find_thing(robot->map, robot, &x, &y, &orientation);
+  if(steps < 0) // We're going backwards, so invert the orientation
+    orientation = map_compute_clockwise_turn(orientation, 2);
+  map_compute_facing_coords(x, y, orientation, &x_to, &y_to);
 
   gint energy_delta = 0;
   gint shields_delta = 0;
   /* no matter what, this took energy */
   energy_delta = energy_delta - 2;
 
-  switch (map_get_loc(robot->map, x_to, y_to))
+  switch (map_get_loc_thing_char(robot->map, x_to, y_to))
     {
     case SPACE:
       /* move the robot there */
-      retval = map_move(robot->map, robot->priv->x, robot->priv->y, x_to, y_to);
-      if(retval)
-	{
-	  robot->priv->x = x_to;
-	  robot->priv->y = y_to;
-	}
+      retval = map_move(robot->map, x, y, x_to, y_to);
       break;
     case BADDIE:
       /* Damage */
@@ -549,8 +473,6 @@ gboolean g_robot_move(GRobot *robot, gint steps)
       shields_delta = shields_delta - 1;
       break;
     }
-
-  // TODO: Emit a move signal so the move animation can be used instead of just map-update
 
   g_robot_stats_update(robot, "robot-move", 6,
 		       ARG_ENERGY, robot->priv->energy + energy_delta,
@@ -581,14 +503,17 @@ gboolean g_robot_smell(GRobot *robot, gchar *str)
   gint i, j;
 
   th = what_thing(str);
+  /* Determine Robot x, y */
+  gint x, y;
+  map_find_thing(robot->map, robot, &x, &y, NULL);
 
   /* Smell for the thing */
-  for (i = robot->priv->x - 1; i <= robot->priv->x + 1; i++)
+  for (i = x - 1; i <= x + 1; i++)
     {
-      for (j = robot->priv->y - 1; j <= robot->priv->y + 1; j++)
+      for (j = y - 1; j <= y + 1; j++)
 	{
-	  if (!(i == robot->priv->x && j == robot->priv->y)
-	      && map_get_loc(robot->map, i, j) == th)
+	  if (!(i == x && j == y)
+	      && map_get_loc_thing_char(robot->map, i, j) == th)
 	    {
 	      /* Found it */
 	      retval = TRUE;
@@ -613,44 +538,22 @@ gboolean g_robot_feel(GRobot *robot, gchar *str)
   gboolean retval = FALSE;
 
   gint th;
-  gint x_to, y_to;
-  gint dx = 0, dy = 0;
-
   th = what_thing(str);
 
   /* determine changes to x,y */
-  switch (robot->priv->dir)
-    {
-    case NORTH:				/* N */
-      dx = 0;
-      dy = -1;
-      break;
-    case EAST:					/* E */
-      dx = 1;
-      dy = 0;
-      break;
-    case SOUTH:				/* S */
-      dx = 0;
-      dy = 1;
-      break;
-    case WEST:					/* W */
-      dx = -1;
-      dy = 0;
-      break;
-    }
+  gint x_to, y_to, x, y, orientation;
+  map_find_thing(robot->map, robot, &x, &y, &orientation);
 
-  /* Feel for the thing */
-  x_to = robot->priv->x + dx;
-  y_to = robot->priv->y + dy;
+  map_compute_facing_coords(x, y, orientation, &x_to, &y_to);
 
-  if (map_get_loc(robot->map, x_to, y_to) == th)
+  if (map_get_loc_thing_char(robot->map, x_to, y_to) == th)
     {
       retval = TRUE;
     }
 
   /* touching a baddie is hurtful */
   gint shields_delta = 0;
-  if (map_get_loc(robot->map, x_to, y_to) == BADDIE)
+  if (map_get_loc_thing_char(robot->map, x_to, y_to) == BADDIE)
     {
       shields_delta = -10;
     }
@@ -672,45 +575,22 @@ gboolean g_robot_look(GRobot *robot, gchar *str)
 
   gboolean retval = FALSE;
   gint th;
-  gint x_to, y_to;
-  gint dx = 0, dy = 0;
 
   th = what_thing(str);
 
   /* determine changes to x,y */
-  switch (robot->priv->dir)
-    {
-    case NORTH:
-      dx = 0;
-      dy = -1;
-      break;
-    case EAST:
-      dx = 1;
-      dy = 0;
-      break;
-    case SOUTH:
-      dx = 0;
-      dy = 1;
-      break;
-    case WEST:
-      dx = -1;
-      dy = 0;
-      break;
-    }
+  gint x_to, y_to, x, y, orientation;
+  map_find_thing(robot->map, robot, &x, &y, &orientation);
 
-  /* Look for the thing */
-  x_to = robot->priv->x + dx;
-  y_to = robot->priv->y + dy;
+  map_compute_facing_coords(x, y, orientation, &x_to, &y_to);
 
-  while (map_get_loc(robot->map, x_to, y_to) == SPACE)
+  while (map_get_loc_thing_char(robot->map, x_to, y_to) == SPACE)
     {
-      /* move the focus */
-      x_to += dx;
-      y_to += dy;
+      map_compute_facing_coords(x_to, y_to, orientation, &x_to, &y_to);
     }
 
   /* Outside the loop, we have found something */
-  if (map_get_loc(robot->map, x_to, y_to) == th)
+  if (map_get_loc_thing_char(robot->map, x_to, y_to) == th)
     {
       retval = TRUE;
     }
@@ -734,41 +614,18 @@ gboolean g_robot_grab(GRobot *robot)
   const gint food_energy_gain = 15;
   const gint baddie_shield_cost = 10;
   const gint prize_score_gain = 1;
-  gint x_to, y_to;
-  gint dx = 0, dy = 0;
 
   /* determine changes to x,y */
+  gint x_to, y_to, x, y, orientation;
+  map_find_thing(robot->map, robot, &x, &y, &orientation);
 
-  switch (robot->priv->dir)
-    {
-    case NORTH:				/* N */
-      dx = 0;
-      dy = -1;
-      break;
-    case EAST:					/* E */
-      dx = 1;
-      dy = 0;
-      break;
-    case SOUTH:				/* S */
-      dx = 0;
-      dy = 1;
-      break;
-    case WEST:					/* W */
-      dx = -1;
-      dy = 0;
-      break;
-    }
-
-  /* Try to grab the thing */
-
-  x_to = robot->priv->x + dx;
-  y_to = robot->priv->y + dy;
+  map_compute_facing_coords(x, y, orientation, &x_to, &y_to);
 
   gint energy_delta = - grab_energy_cost;
   gint shields_delta = 0;
   gint score_delta = 0;
 
-  switch (map_get_loc(robot->map, x_to, y_to))
+  switch (map_get_loc_thing_char(robot->map, x_to, y_to))
     {
     case SPACE:
     case WALL:
@@ -792,7 +649,7 @@ gboolean g_robot_grab(GRobot *robot)
 
   /* only successful grabs get here */
   if(retval)
-    map_set_loc(robot->map, x_to, y_to, SPACE);
+    map_remove_thing(robot->map, x_to, y_to);
 
   g_robot_stats_update(robot, "robot-grab", 6,
 		       ARG_ENERGY, robot->priv->energy + energy_delta,
@@ -811,38 +668,15 @@ gboolean g_robot_zap(GRobot *robot)
     return FALSE;
 
   gboolean retval = FALSE;
-  gint x_to, y_to;
-  gint dx = 0, dy = 0;
 
   /* determine changes to x,y */
+  gint x_to, y_to, x, y, orientation;
+  map_find_thing(robot->map, robot, &x, &y, &orientation);
 
-  switch (robot->priv->dir)
-    {
-    case NORTH:				/* N */
-      dx = 0;
-      dy = -1;
-      break;
-    case EAST:					/* E */
-      dx = 1;
-      dy = 0;
-      break;
-    case SOUTH:				/* S */
-      dx = 0;
-      dy = 1;
-      break;
-    case WEST:					/* W */
-      dx = -1;
-      dy = 0;
-      break;
-    }
-
-  /* Try to zap the thing */
-
-  x_to = robot->priv->x + dx;
-  y_to = robot->priv->y + dy;
+  map_compute_facing_coords(x, y, orientation, &x_to, &y_to);
 
   /* Did we destroy it? */
-  switch (map_get_loc(robot->map, x_to, y_to))
+  switch (map_get_loc_thing_char(robot->map, x_to, y_to))
     {
     case SPACE:
     case WALL:
@@ -852,8 +686,7 @@ gboolean g_robot_zap(GRobot *robot)
     case BADDIE:
     case FOOD:
     case PRIZE:
-      retval = TRUE;
-      map_set_loc(robot->map, x_to, y_to, SPACE);
+      retval = map_remove_thing(robot->map, x_to, y_to);
       break;
     }
 

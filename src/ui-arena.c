@@ -173,7 +173,7 @@ static gint
 ui_arena_get_loc_tile_index(UIArena *self, gint x, gint y)
 {
   gint retval = TILE_WALL;
-  switch(map_get_loc(self->priv->map, x, y))
+  switch(map_get_loc_thing_char(self->priv->map, x, y))
     {
     case SPACE:
       retval = TILE_SPACE;
@@ -212,7 +212,7 @@ ui_arena_get_loc_tile_index(UIArena *self, gint x, gint y)
       break;
     default:
       retval = TILE_WALL;
-      g_warning("ui_arena_get_loc_tile_index: unexpected tile %d", map_get_loc(self->priv->map, x, y));
+      g_warning("ui_arena_get_loc_tile_index: unexpected tile %d", map_get_loc_thing_char(self->priv->map, x, y));
     }
   return(retval);
 }
