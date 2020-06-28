@@ -53,8 +53,8 @@ GType ui_status_get_type(void) G_GNUC_CONST;
 GtkWidget *ui_status_new      ();
 
 /* Methods */
-GRobot*    ui_status_get_robots (UIStatus *self);
 void       ui_status_set_robot  (UIStatus *self, GRobot *robot);
+GRobot*    ui_status_get_robot  (UIStatus *self);
 
 G_END_DECLS
 
