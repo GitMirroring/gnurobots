@@ -270,36 +270,6 @@ g_robot_is_alive(GRobot *self)
   return(self->priv->energy > 0 && self->priv->shields > 0);
 }
 
-gint
-g_robot_get_dir(GRobot *self)
-{
-  g_return_val_if_fail(G_IS_ROBOT(self), -1);
-
-  gint orientation = -1;
-  map_find_thing(self->map, self, NULL, NULL, &orientation);
-  return orientation;
-}
-
-gint
-g_robot_get_position_x(GRobot *self)
-{
-  g_return_val_if_fail(G_IS_ROBOT(self), -1);
-
-  gint x = -1;
-  map_find_thing(self->map, self, &x, NULL, NULL);
-  return x;
-}
-
-gint
-g_robot_get_position_y(GRobot *self)
-{
-  g_return_val_if_fail(G_IS_ROBOT(self), -1);
-
-  gint y = -1;
-  map_find_thing(self->map, self, NULL, &y, NULL);
-  return y;
-}
-
 glong
 g_robot_get_turn(GRobot *self)
 {
