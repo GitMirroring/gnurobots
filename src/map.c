@@ -78,6 +78,9 @@ map_finalize (GObject *obj)
       g_free (self->_map);
     }
 
+  g_slist_free_full(self->robot_starting_locs, g_free);
+  self->robot_starting_locs = NULL;
+
   /* Always chain up to the parent finalize function to complete object
    * destruction. */
   G_OBJECT_CLASS (map_parent_class)->finalize (obj);
@@ -122,6 +125,9 @@ map_init_map(Map *self)
 {
   g_return_val_if_fail(G_IS_MAP(self), FALSE);
   g_return_val_if_fail(NULL != self, FALSE);
+
+  g_slist_free_full(self->robot_starting_locs, g_free);
+  self->robot_starting_locs = NULL;
 
   gint max_x = map_get_max_x(self);
   gint max_y = map_get_max_y(self);
@@ -478,7 +484,12 @@ map_load_stream (Map *self, FILE *stream)
 	    break;
 	  case ROBOT:
 	    map_set_loc(self, col, row, FALSE);
-	    map_place_thing(self, col, row, ch, EAST, NULL);
+	    /* Add to a list to be used by map_auto_place_robot later */
+	    MapCoords *coords = g_malloc(sizeof(MapCoords));
+	    coords->x = col;
+	    coords->y = row;
+	    self->robot_starting_locs =
+	      g_slist_append(self->robot_starting_locs, coords);
 	    break;
 	  default:
 	    g_error("map_load_stream: Unknown character in file: %d", ch);
@@ -622,6 +633,8 @@ map_iterate_pyramid(Map *self, gint x, gint y, gint max_x, gint max_y, gchar on_
 gboolean
 map_auto_place_thing_on(Map *self, gint thing_char, gint orientation, gpointer thing, gchar on_loc_thing_char)
 {
+  g_return_val_if_fail(G_IS_MAP (self), FALSE);
+
   MapCoords *coords = map_iterate_pyramid(self, 0, 0,
 					  map_get_max_x(self),
 					  map_get_max_y(self),
@@ -630,6 +643,59 @@ map_auto_place_thing_on(Map *self, gint thing_char, gint orientation, gpointer t
   if(NULL != coords)
     {
       return map_place_thing(self, coords->x, coords->y, thing_char, orientation, thing);
+    }
+  else
+    {
+      return FALSE;
+    }
+}
+
+gboolean
+map_auto_place_robot(Map *self, gpointer robot)
+{
+  g_return_val_if_fail(G_IS_MAP (self), FALSE);
+
+  if(NULL == robot)
+    return FALSE;
+
+  gboolean retval = FALSE;
+  if(NULL != self->robot_starting_locs)
+    { /* There are robot starting locs available in the map */
+      MapCoords *coords = g_slist_nth_data(self->robot_starting_locs, 0);
+      if(ROBOT != map_get_loc_thing_char(self, 1, 1))
+	{
+	  self->robot_starting_locs =
+	    g_slist_remove(self->robot_starting_locs, coords);
+	  retval = map_place_thing(self, coords->x, coords->y,
+				   ROBOT, EAST, robot);
+	  g_free(coords);
+	  return retval;
+	}
+      else
+	{ /* There's already a robot there, so remove coords from
+	     robot_starting_locs and try again */
+	  self->robot_starting_locs =
+	    g_slist_remove(self->robot_starting_locs, coords);
+	  g_free(coords);
+	  retval = map_auto_place_robot(self, robot);
+	}
+    }
+  else
+    {
+      gchar place_priority[] = {SPACE, PRIZE, FOOD, BADDIE, '\0'};
+      for(gint priority = 0; place_priority[priority] != '\0'; priority++)
+	{
+	  if(map_auto_place_thing_on(self, ROBOT, EAST, robot, place_priority[priority]))
+	    return TRUE;
+	}
+    }
+
+  /* If all else fails, just put it in 1, 1 as long as there isn't
+     already a robot there */
+  if(ROBOT != map_get_loc_thing_char(self, 1, 1))
+    {
+      map_set_loc(self, 1, 1, FALSE); /* Make sure 1, 1 isn't a wall */
+      return map_place_thing(self, 1, 1, ROBOT, EAST, robot);
     }
   else
     {

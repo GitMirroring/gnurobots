@@ -50,6 +50,7 @@ struct _Map {
   gint          max_y;
   gboolean      mass_update;
   gchar         *map_filename;
+  GSList        *robot_starting_locs;
 };
 
 struct _MapClass {
@@ -98,6 +99,7 @@ gboolean map_place_thing(Map *self, gint x, gint y, gint thing_type,
 gboolean map_auto_place_thing_on(Map *self, gint thing_char,
 				 gint orientation, gpointer thing,
 				 gchar on_loc_thing_char);
+gboolean map_auto_place_robot(Map *self, gpointer robot);
 gboolean map_thing_turn_clockwise(Map *self, gint x, gint y, gint num_turns);
 gboolean map_move(Map *self, gint origin_x, gint origin_y,
 		  gint dest_x, gint dest_y);

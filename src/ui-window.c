@@ -88,7 +88,7 @@ static void on_ui_window_map_load_file(GtkWidget *widget, gpointer data)
       GRobot *robot = ui_status_get_robot(UI_STATUS(statustab));
       map_load_filename(map, map_filename);
       if(NULL != robot) {
-	map_auto_place_thing_on(map, ROBOT, EAST, robot, SPACE);
+	map_auto_place_robot(map, robot);
       }
     }
 }

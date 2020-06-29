@@ -289,7 +289,7 @@ int main(int argc, char **argv)
 	g_assert(robot != NULL);
 
 	/* ensure the robot is placed properly */
-	map_auto_place_thing_on(map, ROBOT, EAST, robot, SPACE);
+	map_auto_place_robot(map, robot);
 
 	g_printf("Loading GTK Interface ... Please wait\n\n");
 	ui_gui_init(map, robot);
