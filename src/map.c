@@ -591,6 +591,52 @@ map_get_filename(Map *self)
   return(g_strdup(self->map_filename));
 }
 
+/* Sequence of positive coords closest to origin given. */
+static MapCoords*
+map_iterate_pyramid(Map *self, gint x, gint y, gint max_x, gint max_y, gchar on_loc_thing_char)
+{
+  if(x > max_x && y > max_y)
+    return NULL;
+
+  if(x >= 0 && x < max_x &&
+     y >= 0 && y < max_y)
+    {
+      if(on_loc_thing_char == map_get_loc_thing_char(self, x, y))
+	{
+	  MapCoords *coords = g_malloc(sizeof(MapCoords));
+	  coords->x = x;
+	  coords->y = y;
+	  return coords;
+	}
+    }
+  if(x == 0)
+    {
+      return map_iterate_pyramid(self, y + 1, 0, max_x, max_y, on_loc_thing_char);
+    }
+  else
+    {
+      return map_iterate_pyramid(self, x - 1, y + 1, max_x, max_y, on_loc_thing_char);
+    }
+}
+
+gboolean
+map_auto_place_thing_on(Map *self, gint thing_char, gint orientation, gpointer thing, gchar on_loc_thing_char)
+{
+  MapCoords *coords = map_iterate_pyramid(self, 0, 0,
+					  map_get_max_x(self),
+					  map_get_max_y(self),
+					  on_loc_thing_char);
+
+  if(NULL != coords)
+    {
+      return map_place_thing(self, coords->x, coords->y, thing_char, orientation, thing);
+    }
+  else
+    {
+      return FALSE;
+    }
+}
+
 gboolean
 map_compute_facing_coords(gint from_x, gint from_y, gint orientation, gint* facing_x, gint* facing_y)
 {

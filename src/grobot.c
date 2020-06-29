@@ -414,7 +414,12 @@ gboolean g_robot_move(GRobot *robot, gint steps)
 
   /* determine changes to x,y */
   gint x_to, y_to, x, y, orientation;
-  map_find_thing(robot->map, robot, &x, &y, &orientation);
+  if(!map_find_thing(robot->map, robot, &x, &y, &orientation))
+    {
+      g_warning("g_robot_move: robot not found on map.");
+      return FALSE;
+    }
+
   if(steps < 0) // We're going backwards, so invert the orientation
     orientation = map_compute_clockwise_turn(orientation, 2);
   map_compute_facing_coords(x, y, orientation, &x_to, &y_to);
