@@ -114,6 +114,7 @@ ui_arena_init(UIArena *self)
   GtkWidget* head = gtk_table_new(1, 2, FALSE);
   self->priv->filelabel = GTK_LABEL(gtk_label_new("No map loaded."));
   gtk_label_set_justify(self->priv->filelabel, GTK_JUSTIFY_LEFT);
+  gtk_label_set_selectable(self->priv->filelabel, TRUE);
   GtkWidget* lab = GTK_WIDGET(gtk_label_new("Map"));
   gtk_table_attach(GTK_TABLE(head), lab, 0, 1, 0, 1, GTK_SHRINK, GTK_SHRINK, 6, 0);
   gtk_table_attach(GTK_TABLE(head), GTK_WIDGET(self->priv->filelabel), 1, 2, 0, 1, GTK_FILL, GTK_SHRINK, 6, 0);
