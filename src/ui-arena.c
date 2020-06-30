@@ -79,10 +79,7 @@ struct _UIArenaPrivate
   gulong connected_signals[LAST_CONN_SIGNAL];
 };
 
-#define UI_ARENA_GET_PRIVATE(obj) \
-    G_TYPE_INSTANCE_GET_PRIVATE(obj, UI_TYPE_ARENA, UIArenaPrivate)
-
-G_DEFINE_TYPE(UIArena, ui_arena, GTK_TYPE_VBOX)
+G_DEFINE_TYPE_WITH_CODE(UIArena, ui_arena, GTK_TYPE_VBOX, G_ADD_PRIVATE(UIArena))
 
 static gboolean
 ui_arena_expose(GtkWidget *widget, GdkEventExpose *event, UIArena *arena)
@@ -95,7 +92,7 @@ ui_arena_expose(GtkWidget *widget, GdkEventExpose *event, UIArena *arena)
 static void
 ui_arena_init(UIArena *self)
 {
-  self->priv = UI_ARENA_GET_PRIVATE(self);
+  self->priv = ui_arena_get_instance_private(self);
 
   self->priv->map = NULL;
   self->priv->width = 400;
@@ -145,8 +142,6 @@ ui_arena_class_init(UIArenaClass *klass)
 		  gdk_pixbuf_get_height(tile_buf[i]),
 		  TILE_SIZE);
     }
-  g_type_class_add_private(G_OBJECT_CLASS(klass),
-			   sizeof(UIArenaPrivate));
 }
 
 static void
