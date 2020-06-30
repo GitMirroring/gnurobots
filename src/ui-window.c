@@ -177,7 +177,6 @@ static void ui_window_init(Map *map, GRobot *robot)
 		   G_CALLBACK(on_ui_window_destroy), NULL);
 
   gtk_window_set_title(GTK_WINDOW(mainwin), "GNU Robots");
-  gtk_window_set_resizable(GTK_WINDOW(mainwin), FALSE);
 
   menubar = ui_window_menu();
   /* stdio is redirected in here...: */
