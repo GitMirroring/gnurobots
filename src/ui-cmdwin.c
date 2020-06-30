@@ -28,10 +28,7 @@ struct _UICmdWinPrivate
 	GtkWidget *vte;
 };
 
-#define UI_CMDWIN_GET_PRIVATE(obj) \
-    G_TYPE_INSTANCE_GET_PRIVATE(obj, UI_TYPE_CMDWIN, UICmdWinPrivate)
-
-G_DEFINE_TYPE(UICmdWin, ui_cmdwin, GTK_TYPE_VBOX)
+G_DEFINE_TYPE_WITH_CODE(UICmdWin, ui_cmdwin, GTK_TYPE_VBOX, G_ADD_PRIVATE(UICmdWin))
 
 GtkWidget *ui_cmdwin_new(void)
 {
@@ -42,7 +39,7 @@ static void ui_cmdwin_init(UICmdWin *cmdwin)
 {
 	int master_pty, slave_pty;
 
-	cmdwin->priv = UI_CMDWIN_GET_PRIVATE(cmdwin);
+	cmdwin->priv = ui_cmdwin_get_instance_private(cmdwin);
 
 	cmdwin->priv->vte = vte_terminal_new();
 
@@ -71,6 +68,4 @@ static void ui_cmdwin_init(UICmdWin *cmdwin)
 
 static void ui_cmdwin_class_init(UICmdWinClass *klass)
 {
-	g_type_class_add_private(G_OBJECT_CLASS(klass),
-		sizeof(UICmdWinPrivate));
 }
