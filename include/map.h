@@ -24,8 +24,10 @@
 
 G_BEGIN_DECLS
 
+
 #define G_TYPE_MAP			  map_get_type()
-#define G_IS_MAP(obj)		  G_TYPE_CHECK_INSTANCE_TYPE((obj), \
+
+#define G_IS_MAP(obj)		  G_TYPE_CHECK_INSTANCE_TYPE((obj),	\
                                   G_TYPE_MAP)
 #define G_IS_MAP_CLASS(klass) G_TYPE_CHECK_CLASS_TYPE((klass), G_TYPE_MAP)
 #define MAP_GET_CLASS(obj)	  G_TYPE_INSTANCE_GET_CLASS((obj), \
@@ -39,18 +41,13 @@ typedef struct _Map Map;
 typedef struct _MapClass MapClass;
 
 typedef struct _MapLoc MapLoc;
+typedef struct _MapPrivate MapPrivate;
 
 struct _Map {
   GObject 	object;
 
   /* The actual Map all values should be treated as private */
-  MapLoc 	**_map;
-  //  gint  	**_map;
-  gint          max_x;
-  gint          max_y;
-  gboolean      mass_update;
-  gchar         *map_filename;
-  GSList        *robot_starting_locs;
+  MapPrivate    *priv;
 };
 
 struct _MapClass {

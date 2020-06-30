@@ -24,6 +24,16 @@
 #include "configs.h"
 #include "map.h"
 
+struct _MapPrivate
+{
+  MapLoc 	**_map;
+  gint          max_x;
+  gint          max_y;
+  gboolean      mass_update;
+  gchar         *map_filename;
+  GSList        *robot_starting_locs;
+};
+
 G_DEFINE_TYPE(Map, map, G_TYPE_OBJECT);
 
 enum
@@ -66,27 +76,27 @@ map_finalize (GObject *obj)
 {
   Map *self = MAP (obj);
 
-  g_free (self->map_filename);
+  g_free (self->priv->map_filename);
 
   /* Free the map if any */
-  if (self->_map != NULL)
+  if (self->priv->_map != NULL)
     {
       for (guint x = 0; x < map_get_max_x(self); x++)
 	{
-	  g_free (self->_map[x]);
+	  g_free (self->priv->_map[x]);
 	}
-      g_free (self->_map);
+      g_free (self->priv->_map);
     }
 
-  g_slist_free_full(self->robot_starting_locs, g_free);
-  self->robot_starting_locs = NULL;
-
+  g_slist_free_full(self->priv->robot_starting_locs, g_free);
+  self->priv->robot_starting_locs = NULL;
+  g_free(self->priv);
   /* Always chain up to the parent finalize function to complete object
    * destruction. */
   G_OBJECT_CLASS (map_parent_class)->finalize (obj);
 }
 
-static void
+void
 map_class_init (MapClass *klass)
 {
   GObjectClass *gobject_class;
@@ -126,8 +136,8 @@ map_init_map(Map *self)
   g_return_val_if_fail(G_IS_MAP(self), FALSE);
   g_return_val_if_fail(NULL != self, FALSE);
 
-  g_slist_free_full(self->robot_starting_locs, g_free);
-  self->robot_starting_locs = NULL;
+  g_slist_free_full(self->priv->robot_starting_locs, g_free);
+  self->priv->robot_starting_locs = NULL;
 
   gint max_x = map_get_max_x(self);
   gint max_y = map_get_max_y(self);
@@ -137,25 +147,25 @@ map_init_map(Map *self)
   }
 
   /* Free the map if any */
-  if (self->_map != NULL)
+  if (self->priv->_map != NULL)
     {
       for (guint x = 0; x < max_x; x++)
 	{
-	  g_free (self->_map[x]);
+	  g_free (self->priv->_map[x]);
 	}
-      g_free (self->_map);
+      g_free (self->priv->_map);
     }
 
   /* Allocate the according to the new size */
-  self->_map = g_malloc0 (max_x * sizeof (MapLoc **));
+  self->priv->_map = g_malloc0 (max_x * sizeof (MapLoc **));
 
   for (guint x = 0; x < max_x; x++)
     {
-      self->_map[x] = g_malloc0 (max_y * sizeof (MapLoc));
+      self->priv->_map[x] = g_malloc0 (max_y * sizeof (MapLoc));
     }
 
   /* Set Reasonable Starting Values (all walls) */
-  self->mass_update = TRUE;
+  self->priv->mass_update = TRUE;
   for (guint x = 0; x < max_x; x++)
     {
       for (guint y = 0; y < max_y; y++)
@@ -163,18 +173,19 @@ map_init_map(Map *self)
 	  map_set_loc(self, x, y, TRUE);
 	}
     }
-  self->mass_update = FALSE;
+  self->priv->mass_update = FALSE;
   return(TRUE);
 }
 
-static void
+void
 map_init (Map *self)
 {
-  self->_map = NULL;
-  self->max_x = 0;
-  self->max_y = 0;
-  self->mass_update = FALSE;
-  self->map_filename = NULL;
+  self->priv = g_malloc(sizeof(MapPrivate));
+  self->priv->_map = NULL;
+  self->priv->max_x = 0;
+  self->priv->max_y = 0;
+  self->priv->mass_update = FALSE;
+  self->priv->map_filename = NULL;
 }
 
 gboolean
@@ -187,8 +198,8 @@ map_remove_thing(Map *self, gint x, gint y)
   if(x >= 0 && x < map_get_max_x(self) &&
      y >= 0 && y < map_get_max_y(self))
     {
-      g_free(self->_map[x][y].thing);
-      self->_map[x][y].thing = NULL;
+      g_free(self->priv->_map[x][y].thing);
+      self->priv->_map[x][y].thing = NULL;
       retval = TRUE;
     }
   else
@@ -197,7 +208,7 @@ map_remove_thing(Map *self, gint x, gint y)
 	      x, map_get_max_x(self), y, map_get_max_y(self));
     }
 
-  if(retval && ! self->mass_update)
+  if(retval && ! self->priv->mass_update)
     g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
   return retval;
 }
@@ -213,13 +224,13 @@ map_place_thing(Map *self, gint x, gint y,
   if(x >= 0 && x < map_get_max_x(self) &&
      y >= 0 && y < map_get_max_y(self))
     {
-      if(self->_map[x][y].thing == NULL)
+      if(self->priv->_map[x][y].thing == NULL)
 	{
-	  self->_map[x][y].thing = g_malloc(sizeof(MapThing));
+	  self->priv->_map[x][y].thing = g_malloc(sizeof(MapThing));
 	}
-      self->_map[x][y].thing->thing_type = thing_type;
-      self->_map[x][y].thing->thing_orientation = orientation;
-      self->_map[x][y].thing->thing = thing;
+      self->priv->_map[x][y].thing->thing_type = thing_type;
+      self->priv->_map[x][y].thing->thing_orientation = orientation;
+      self->priv->_map[x][y].thing->thing = thing;
       retval = TRUE;
     }
   else
@@ -228,7 +239,7 @@ map_place_thing(Map *self, gint x, gint y,
 	      x, map_get_max_x(self), y, map_get_max_y(self));
     }
 
-  if(retval && ! self->mass_update)
+  if(retval && ! self->priv->mass_update)
     g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
   return retval;
 }
@@ -244,7 +255,7 @@ map_set_loc(Map *self, gint x, gint y, gboolean is_wall)
   if(x >= 0 && x < map_get_max_x(self) &&
      y >= 0 && y < map_get_max_y(self))
     {
-      self->_map[x][y].is_wall = is_wall ? TRUE : FALSE;
+      self->priv->_map[x][y].is_wall = is_wall ? TRUE : FALSE;
     }
   else
     {
@@ -253,7 +264,7 @@ map_set_loc(Map *self, gint x, gint y, gboolean is_wall)
       retval = FALSE;
     }
 
-  if(retval && ! self->mass_update)
+  if(retval && ! self->priv->mass_update)
     g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
   return(retval);
 }
@@ -263,17 +274,17 @@ map_move(Map *self, gint origin_x, gint origin_y, gint dest_x, gint dest_y)
 {
   g_return_val_if_fail(G_IS_MAP(self), FALSE);
 
-  if(origin_x < 0 || origin_x >= self->max_x ||
-     origin_y < 0 || origin_y >= self->max_y ||
-     dest_x < 0 || dest_x >= self->max_x ||
-     dest_y < 0 || dest_y >= self->max_y)
+  if(origin_x < 0 || origin_x >= self->priv->max_x ||
+     origin_y < 0 || origin_y >= self->priv->max_y ||
+     dest_x < 0 || dest_x >= self->priv->max_x ||
+     dest_y < 0 || dest_y >= self->priv->max_y)
     return(FALSE);
 
-  self->mass_update = TRUE;
+  self->priv->mass_update = TRUE;
   gboolean retval = FALSE;
-  g_free(self->_map[dest_x][dest_y].thing);
-  self->_map[dest_x][dest_y].thing = self->_map[origin_x][origin_y].thing;
-  self->_map[origin_x][origin_y].thing = NULL;
+  g_free(self->priv->_map[dest_x][dest_y].thing);
+  self->priv->_map[dest_x][dest_y].thing = self->priv->_map[origin_x][origin_y].thing;
+  self->priv->_map[origin_x][origin_y].thing = NULL;
   retval = TRUE;
 
   if(retval)
@@ -288,7 +299,7 @@ map_move(Map *self, gint origin_x, gint origin_y, gint dest_x, gint dest_y)
       g_signal_emit(self, map_signals[MAP_MOVE], 0, move);
       g_free(move); // Assume handlers copy move
     }
-  self->mass_update = FALSE;
+  self->priv->mass_update = FALSE;
 
   return(retval);
 }
@@ -302,7 +313,7 @@ map_get_loc(Map *self, gint x, gint y)
   if(x >= 0 && x < map_get_max_x(self) &&
      y >= 0 && y < map_get_max_y(self))
     {
-      return(self->_map[x][y].is_wall);
+      return(self->priv->_map[x][y].is_wall);
     }
   else
     {
@@ -321,14 +332,14 @@ map_get_thing_orientation(Map *self, gint x, gint y)
   if(x >= 0 && x < map_get_max_x(self) &&
      y >= 0 && y < map_get_max_y(self))
     {
-      if(NULL == self->_map[x][y].thing)
+      if(NULL == self->priv->_map[x][y].thing)
 	{
 	  g_warning("map_get_thing_orientation: orientation requested for location that does not have anything in it (%d, %d)", x, y);
 	  return(-1);
 	}
       else
 	{
-	  return(self->_map[x][y].thing->thing_orientation);
+	  return(self->priv->_map[x][y].thing->thing_orientation);
 	}
     }
   else
@@ -353,9 +364,9 @@ map_find_thing(Map *self, gpointer thing, gint* x, gint *y, gint *orientation)
     {
       for(gint iter_y = 0; iter_y < map_get_max_y(self) && ! found; iter_y++)
 	{
-	  if(NULL != self->_map[iter_x][iter_y].thing)
+	  if(NULL != self->priv->_map[iter_x][iter_y].thing)
 	    {
-	      if(thing == self->_map[iter_x][iter_y].thing->thing)
+	      if(thing == self->priv->_map[iter_x][iter_y].thing->thing)
 		{
 		  found = TRUE;
 		  if(NULL != x)
@@ -402,7 +413,7 @@ map_thing_turn_clockwise(Map *self, gint x, gint y, gint num_turns)
   if(num_turns == 0)
     return TRUE;
 
-  self->_map[x][y].thing->thing_orientation = map_compute_clockwise_turn(orientation, num_turns);
+  self->priv->_map[x][y].thing->thing_orientation = map_compute_clockwise_turn(orientation, num_turns);
 
   // TODO: mod the update signal to say what got update to reduce map redraws
   g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
@@ -419,7 +430,7 @@ map_get_loc_thing_char(Map *self, gint x, gint y)
   if(x >= 0 && x < map_get_max_x(self) &&
      y >= 0 && y < map_get_max_y(self))
     {
-      if(NULL == self->_map[x][y].thing)
+      if(NULL == self->priv->_map[x][y].thing)
 	{
 	  if(map_get_loc(self, x, y))
 	    return(WALL);
@@ -428,7 +439,7 @@ map_get_loc_thing_char(Map *self, gint x, gint y)
 	}
       else
 	{
-	  return(self->_map[x][y].thing->thing_type);
+	  return(self->priv->_map[x][y].thing->thing_type);
 	}
     }
   else
@@ -450,7 +461,7 @@ map_load_stream (Map *self, FILE *stream)
   gint max_x = map_get_max_x(self);
   gint max_y = map_get_max_y(self);
 
-  self->mass_update = TRUE;
+  self->priv->mass_update = TRUE;
   /* Read the map file */
   gint ch;
   while ((ch = fgetc (stream)) != EOF)
@@ -488,8 +499,8 @@ map_load_stream (Map *self, FILE *stream)
 	    MapCoords *coords = g_malloc(sizeof(MapCoords));
 	    coords->x = col;
 	    coords->y = row;
-	    self->robot_starting_locs =
-	      g_slist_append(self->robot_starting_locs, coords);
+	    self->priv->robot_starting_locs =
+	      g_slist_append(self->priv->robot_starting_locs, coords);
 	    break;
 	  default:
 	    g_error("map_load_stream: Unknown character in file: %d", ch);
@@ -501,7 +512,7 @@ map_load_stream (Map *self, FILE *stream)
     if (row >= max_y) /* the map is filled */
       break;
   }             /* while fgetc */
-  self->mass_update = FALSE;
+  self->priv->mass_update = FALSE;
 
   g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
 }
@@ -510,10 +521,10 @@ static gboolean
 map_set_max_x(Map *self, const gint max_x)
 {
   g_return_val_if_fail(G_IS_MAP (self), FALSE);
-  g_return_val_if_fail(NULL == self->_map, FALSE);
+  g_return_val_if_fail(NULL == self->priv->_map, FALSE);
   g_return_val_if_fail(max_x > 0, FALSE);
 
-  self->max_x = max_x;
+  self->priv->max_x = max_x;
   return(TRUE);
 }
 
@@ -521,10 +532,10 @@ static gboolean
 map_set_max_y(Map *self, const gint max_y)
 {
   g_return_val_if_fail(G_IS_MAP (self), FALSE);
-  g_return_val_if_fail(NULL == self->_map, FALSE);
+  g_return_val_if_fail(NULL == self->priv->_map, FALSE);
   g_return_val_if_fail(max_y > 0, FALSE);
 
-  self->max_y = max_y;
+  self->priv->max_y = max_y;
   return(TRUE);
 }
 
@@ -533,7 +544,7 @@ map_get_max_x(Map *self)
 {
   g_return_val_if_fail(G_IS_MAP (self), -1);
 
-  return(self->max_x);
+  return(self->priv->max_x);
 }
 
 gint
@@ -541,7 +552,7 @@ map_get_max_y(Map *self)
 {
   g_return_val_if_fail(G_IS_MAP (self), -1);
 
-  return(self->max_y);
+  return(self->priv->max_y);
 }
 
 Map *
@@ -584,7 +595,7 @@ map_load_filename (Map *self, const gchar *map_file)
     map_load_stream(self, stream);
     fclose (stream);
 
-    self->map_filename = g_strdup(map_file);
+    self->priv->map_filename = g_strdup(map_file);
     return(TRUE);
   }
   else /* else, no file to open */
@@ -599,7 +610,7 @@ map_get_filename(Map *self)
 {
   g_return_val_if_fail(G_IS_MAP (self), NULL);
 
-  return(g_strdup(self->map_filename));
+  return(g_strdup(self->priv->map_filename));
 }
 
 /* Sequence of positive coords closest to origin given. */
@@ -659,13 +670,13 @@ map_auto_place_robot(Map *self, gpointer robot)
     return FALSE;
 
   gboolean retval = FALSE;
-  if(NULL != self->robot_starting_locs)
+  if(NULL != self->priv->robot_starting_locs)
     { /* There are robot starting locs available in the map */
-      MapCoords *coords = g_slist_nth_data(self->robot_starting_locs, 0);
+      MapCoords *coords = g_slist_nth_data(self->priv->robot_starting_locs, 0);
       if(ROBOT != map_get_loc_thing_char(self, 1, 1))
 	{
-	  self->robot_starting_locs =
-	    g_slist_remove(self->robot_starting_locs, coords);
+	  self->priv->robot_starting_locs =
+	    g_slist_remove(self->priv->robot_starting_locs, coords);
 	  retval = map_place_thing(self, coords->x, coords->y,
 				   ROBOT, EAST, robot);
 	  g_free(coords);
@@ -674,8 +685,8 @@ map_auto_place_robot(Map *self, gpointer robot)
       else
 	{ /* There's already a robot there, so remove coords from
 	     robot_starting_locs and try again */
-	  self->robot_starting_locs =
-	    g_slist_remove(self->robot_starting_locs, coords);
+	  self->priv->robot_starting_locs =
+	    g_slist_remove(self->priv->robot_starting_locs, coords);
 	  g_free(coords);
 	  retval = map_auto_place_robot(self, robot);
 	}
