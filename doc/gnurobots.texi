@@ -1,0 +1,522 @@
+\input texinfo
+@setfilename gnurobots.info
+@settitle GNU Robots
+
+@dircategory Games
+@direntry
+* GNU Robots: (gnurobots). A game/diversion where you construct a program for a little robot, then set him loose and watch him explore a world on his
+own.
+@end direntry
+
+@ifnottex
+@node Top
+@top GNU Robots Top
+
+GNU Robots is a game/diversion where you construct a program for a
+little robot, then set him loose and watch him explore a world on his
+own.
+
+@end ifnottex
+
+@menu
+* Overview::    Overview of GNU Robots
+* Invoking gnurobots:: Running gnurobots
+* Getting Started:: Programming your first commands
+* Robot Actions:: API Commands to Control the Robot.
+* Function and Variable Indices:: Functions to control the Robot.
+* Concept Index:: Concept index.
+@end menu
+
+@node Overview
+@chapter Overview
+
+Hi, and welcome to GNU Robots!
+
+GNU Robots is a game/diversion where you construct a program for a
+little robot, then set him loose and watch him explore a world on his
+own.  The robot program is written in Scheme, and is implemented using
+GNU Guile.
+
+GNU Robots is an ideal way to introduce someone to the fundamentals of
+computer programming.  Scheme is a very simple language to learn, and
+by writing Scheme programs for GNU Robots, you can immediately enjoy
+the results of your work.
+
+That said, I'll disclose now that I am not, by nature, a Scheme
+programmer. I only picked up a bit of Scheme when I created GNU
+Robots, and I found that the GNU project had created this wonderful
+extension library that is GNU Guile.  In order to use my own program,
+I had to learn a bit of Scheme.  It wasn't hard.  Did I mention that
+Scheme is a simple language to learn?
+
+@cindex web site
+For more information, visit @url{http://www.gnu.org/software/gnurobots/}.
+
+@section Bugs
+@cindex bugs, reporting
+@cindex reporting bugs
+
+Bugs can be filed by sending email to @email{gnurobots@@gnu.org}.
+
+@node Invoking gnurobots
+@chapter Invoking gnurobots
+@cindex command, gnurobots
+@cindex gnurobots
+@cindex invoking gnurobots
+@cindex gnurobots, invoking
+@cindex command-line
+
+GNU Robots is invoked by calling the @command{gnurobots} command.
+
+The syntax for the @command{gnurobots} command is:
+
+@example
+gnurobots [@var{options}] [@var{scheme-file}]
+@end example
+
+For most usage, it is sufficient to run @command{gnurobots} with no arguments:
+
+@example
+gnurobots
+@end example
+
+@section Scheme-file
+@cindex command-line
+@cindex scheme-file (command line)
+@cindex scheme
+
+A scheme file to load can be provided on the command line.  This is
+optional---if a scheme file is not provided at the command line,
+another can be loaded using the REPL.
+
+@example
+gnurobots simple.scm
+@end example
+
+@cindex environment variable GNU_ROBOTS_SCHEME_PATH
+@cindex GNU_ROBOTS_SCHEME_PATH environment variable
+If the given @var{FILE} is not found, @command{gnurobots} will search
+based on the contents of the environment variable
+@env{GNU_ROBOTS_SCHEME_PATH}, then in its default directory
+(determined during compile, but something like
+@file{/usr/local/share/gnurobots/scheme}).
+
+@section Options
+@cindex options
+@cindex command-line options
+
+@table @option
+@item -f @var{FILE}
+@item --map-file=@var{FILE}
+@cindex -f option
+@cindex --map_file option
+@cindex option, -f
+@cindex option, --map_file
+Optional
+
+Specify a map file to load.  By default, @command{gnurobots} will try
+to load a default map.  You can also load a map using the GUI once the
+window is open.
+
+@cindex environment variable GNU_ROBOTS_MAPS_PATH
+@cindex environment variable GNU_ROBOTS_MAPS_PATH
+If the given @var{FILE} is not found, @command{gnurobots} will search
+based on the contents of the environment variable
+@env{GNU_ROBOTS_MAPS_PATH}, then in its default directory (determined
+during compile, but something like
+@file{/usr/local/share/gnurobots/maps}).
+
+@item -s @var{SHIELDS}
+@item --shields=@var{SHIELDS}
+@cindex -s option
+@cindex --shields option
+@cindex option, -s
+@cindex option, --shields
+
+Sets the robot's initial shields to the provided value @var{SHIELDS}.
+
+@item -e @var{ENERGY}
+@item --energy=@var{ENERGY}
+@cindex -e option
+@cindex --energy option
+@cindex option, -e
+@cindex option, --energy
+
+Sets the robot's initial energy to the provided value @var{ENERGY}.
+
+@item -V
+@item --version
+@cindex -V option
+@cindex --version option
+@cindex option, -V
+@cindex option, --version
+
+Display version information and exit.
+
+@item -h
+@item --help
+@cindex -h option
+@cindex --help option
+@cindex option, -h
+@cindex option, --help
+
+Display basic command line help and exit.
+
+@end table
+
+@node Getting Started
+@chapter Getting Started
+@cindex Getting Started
+
+Once GNU Robots is launched, the window shows a map in the top pane
+and a @dfn{scheme REPL} on the bottom of the screen.
+
+The map shows the world the robot is moving around in and the scheme
+REPL is where you enter Scheme programming language commands to
+control the robot.
+
+So the basic steps are:
+
+@enumerate
+@item
+Load a map
+@item
+Enter commands to control the robot
+@end enumerate
+
+@section The Objective
+
+The point of GNU Robots is to move your robot around the map
+collecting prizes and food while avoiding (or zapping) baddies.
+
+The challenge is to program a robot to be as independent as possible.
+
+@node Your First Map
+
+If GNU Robots loaded a map on start-up, you'll see a map and a file
+name on the top two thirds of the screen.  If this map is suitable for
+you, there's nothing more you need to do.
+
+@section Load a Map
+@cindex load map
+@cindex map, load
+
+You can load a new map using the menus (File/Open Map).
+
+@cindex sample maps
+@cindex map, samples
+There are sample maps shipped with GNU Robots.  The sample maps can
+usually be found in @file{/usr/local/share/gnurobots/maps}, though
+this can vary depending on your installation.
+
+Note that you may not want to load a new map after your robot has
+started moving around the map.  If your robot is keeping track of its
+position internally, loading a new map will confuse it greatly.
+
+If your robot does not keep track of what it has explored internally
+or you are manually moving the robot from the REPL, you're free to
+load a new map any time.
+
+@node Controlling the Robot
+@section Controlling the Robot
+@cindex scheme
+@cindex programming
+
+Gosh, what's the best way to introduce computer programming with GNU
+Robots?  I guess I'm not the kind of person who can teach someone else
+to do computer programming.  So I'll take the easy way out:
+
+Most of writing programs for GNU Robots involves writing Scheme code.
+Remember, your robot program is just a Scheme program.  So go buy
+yourself a nice introduction to Scheme book, if you don't already have
+one.  Or, if you're a particularly brave person, see what you can pick
+up from the robot examples under the @file{.../scheme/} directory.
+
+Scheme is not a difficult language to pick up, both for programmers
+and for those new to programming.  I would recommend that you adopt a
+@dfn{function} approach to programming a GNU Robot.  Many people will
+refer to this as a @dfn{divide and conquer} strategy, and I find it
+works well.
+
+@node Programming Your First Robot
+@subsection Programming Your First Robot
+@cindex scheme
+
+What this means is that you will want to identify the basic kinds of
+tasks that a robot can perform, then group those into particular kinds
+of activities.  For example, one basic activity for a robot might be
+to pick up something directly in front of it, then move into the space
+that is now empty:
+
+@lisp
+(define (grab-and-move)
+  (robot-grab)
+  (robot-move 1))
+@end lisp 
+
+The @code{define} statement is from Scheme, and allows us to define a
+function called @code{grab-and-move}.  The function consists of two
+statements: @code{robot-grab} to pick up a thing immediately in front of
+the robot, and @code{robot-move} to move the robot a given number of
+spaces.
+
+That was easy.  Now, let's try another.
+
+@node Improving Your Robot
+@subsection Improving Your Robot
+@cindex scheme
+
+The whole goal of GNU Robots is to get the highest score that you can.
+To increase your score, you need to pick up prizes.  So let's create a
+function that allows our little robot to pick up some prizes.  We'll
+build on the @code{grab-and-move} function that we defined above.
+
+@lisp
+(define (grab-prize)
+  (if (eqv? (robot-feel "prize") #t) (grab-and-move)))
+@end lisp
+
+This is not so scary a statement, if we look at it a piece at a time.
+The @code{eqv?} statement compares the truth value of two expressions.  In
+this case, we compare a test expression against a literal true value
+(@code{#t}).  Our test expression is @code{(robot-feel "prize")} which will
+return a @code{#t} value if the little robot is able to detect a prize in
+the space immediately in front of it.
+
+If the @code{eqv?} statement is successful (the two expression are the
+same, or in other words the robot is able to feel a prize in the space
+right in front of it) then Scheme will execute the @code{grab-and-move}
+function.
+
+In plain English: if the robot detects a prize in the space
+immediately before it, the robot will pick it up, and move forward
+into that space.
+
+But every time you make the little robot take an action, you cause it
+to use energy.  To restore its energy levels, it needs to find and
+consume food.  So let's create a function similar to the above that
+picks up a food item:
+
+@lisp
+(define (grab-food)
+  (if (eqv? (robot-feel "food") #t) (grab-and-move)))
+@end lisp
+
+As you can see, the @code{grab-food} function is virtually identical to the
+@code{grab-prize} function.  I don't think you need me to explain the
+difference.
+
+From here, you are on your way to creating a cool robot that you can
+set loose in GNU Robots.  It's just a matter of picking up some more
+of the flow control structures like do-while loops and more of the
+if-then tests.  Then you'll have a fine robot program to play with.
+
+@node Loading Scheme Files
+@section Loading Scheme Files
+@cindex scheme, loading
+@cindex loading scheme
+
+As your robot commands become more and more sophisticated, you will
+want to save them to one or more files so you can load them.
+
+Scheme files can be loaded in the scheme REPL using the load command.
+To load the sample scheme file simple.scm, you might enter a command
+like this at the REPL@footnote{The actual file location on your system
+may be different.}:
+
+@lisp
+(load "/usr/local/share/gnurobots/scheme/simple.scm")
+@end lisp
+
+Many people work most effectively on complex scripts by editing the
+script in another editor (like Emacs, for instance), then loading
+their completed scheme files into GNU Robots for execution.
+
+@node Robot Actions
+@chapter Robot Actions
+@cindex api
+@cindex scheme
+@cindex actions, robot
+
+But the question you're probably waiting to have answered is: "What
+can I make the little robot do?"  Ah, that's the list of @samp{robot-*}
+functions.
+
+Here is a table of all the GNU Robots functions, called primitives,
+that you can use in your robot program.  Each primitive has an energy
+cost associated with it.
+
+Note that some primitives will take an argument, and some will not.
+If an argument is a number, I'll print @var{N} after the function
+name.  If the argument is a GNU Robots "thing" then I'll print
+@var{TH} after the function name (@pxref{Things in the Map}).  If the
+primitive does not take an argument, I will print nothing.
+
+@deffn Function robot-turn N
+Energy cost: 2
+
+Turns the robot @var{N} spaces to the right or left.  If @var{N} is a
+positive number, the robot turns to the right.  If @var{N} is
+negative, the robot turns to the left.  Every turn has a cost of -2,
+so if you @code{(robot-turn 2)} then the cost is -4 to your energy.
+@end deffn
+
+@deffn Function robot-move N
+Energy cost: 2
+
+Moves the robot @var{N} spaces forwards or backwards.  If @var{N} is a
+positive number, the robot moves forwards.  If @var{N} is negative,
+the robot moves backwards.  Every move has a cost of -2, so if you
+@code{(robot-move 2)} then the cost is -4 to your energy.
+@end deffn
+
+@deffn Function robot-smell TH
+Energy cost: 1
+
+Smells for a thing @var{TH} (@pxref{Things in the Map}).  If the thing
+is in the surrounding eight spaces, the function returns a true
+(@code{#t}) value.
+@end deffn
+
+@deffn Function robot-feel TH
+Energy cost: 1
+
+Feels for a thing @var{TH} (@pxref{Things in the Map}) in the space
+directly in front of the robot.  If the thing is detected in that
+space, the function returns a true (@code{#t}) value.  Note that you
+can feel a baddie, and not take any damage.
+
+@end deffn
+@deffn Function robot-look TH
+Energy cost: 1
+
+Looks ahead across empty spaces for a particular thing @var{TH}
+(@pxref{Things in the Map}).  If the thing is seen, the function
+return returns a true (@code{#t}) value.  Note that this is sort of a
+brain-dead function, in that it does not provide the distance to the
+thing.  The robot cannot look behind objects, so if you look for a
+food item, and there is a prize item in the way, the function returns
+false.
+@end deffn
+
+@deffn Function robot-grab
+Energy cost: 5
+
+Attempts to pick up what is in the space directly in front of the
+little robot.  Note that you should not try to pick up baddies or
+walls.  If the item is food, you increase your energy by +10.  If the
+item is a prize, you increase your score by +1.  The function returns
+a true (@code{#t}) if the robot was able to pick the thing up.
+@end deffn
+
+@deffn Function robot-zap
+Energy cost: 10
+
+Uses the robot's little gun to zap whatever is in the space directly
+in front of it.  If you were able to zap something (a baddie, or even
+a prize or food) then the function returns a true (@code{#t}) value.
+@end deffn
+
+@section Robot Information
+
+The following functions return information about the robot, but do not
+cause the robot to take action.  The robot will not spend energy on
+these.
+
+@deffn Function robot-is-alive?
+Energy cost: 0
+
+Returns @code{#t} if the robot is able to take action (i.e. both
+energy and shields are > 0).
+@end deffn
+
+@deffn Function robot-stop
+Energy cost: 0
+
+Exits GNU Robots immediately.
+@end deffn
+
+@deffn Function robot-get-shields
+Energy cost: 0
+
+Returns the level of the little robot's shields.
+@end deffn
+
+@deffn Function robot-get-energy
+Energy cost: 0
+
+Returns the level of the little robot's energy.
+@end deffn
+
+@deffn Function robot-get-score
+Energy cost: 0
+
+Returns the robot's score (how many prizes have been picked up.)
+@end deffn
+
+@section Miscellaneous
+
+@deffn Function robot-set-move-delay! t-or-f
+Energy cost: 0
+
+Sets whether the system will delay after the robot takes an action.
+This is useful for keeping track of robot activity on the GUI.
+Defaults to @code{#t} (has delay).  Set to @code{#f} to turn off the
+delay (i.e.  to speed the robot up).
+
+The main reason for doing this is to quickly run a program.
+
+Activating this setting may put the GUI map display out of synch with
+the scheme code (the animations will lag behind the Scheme program).
+@end deffn
+
+@node Things in the Map
+@section Things in the Map
+@cindex things
+@cindex api
+
+And what kinds of @dfn{things} are out there to be detected by
+@code{robot-smell}, @code{robot-feel} and @code{robot-look}?  Here is
+a list of all possible things in the GNU Robots world:
+
+@defvr Thing baddie
+A nasty little critter that is generally bad for your health.  Either
+leave these alone, or zap them.  Don't try to pick them up, or you
+will inflict damage to your shields.  Don't bump up against them--that
+doesn't feel too good, either.
+@end defvr
+@defvr Thing space
+@cindex space
+An empty space.  There's nothing interesting here.
+@end defvr
+@defvr Thing food
+Yum!  A health item that will help to restore +10 points of your
+robot's energy levels.
+@end defvr
+@defvr Thing  prize
+Pick these up!  This will add +1 point to your score.  Remember, the
+goal of GNU Robots is to get the highest score!
+@end defvr
+@defvr Thing wall
+An obstacle.  You can't zap these, so you better go around them.
+Trying to grab a wall does nothing to you, but bumping up against one
+will inflict damage to your shields.
+@end defvr
+
+@node Function and Variable Indices
+@unnumbered Function and Variable Indices
+
+@section Function Index
+
+@printindex fn
+
+@section Variable Index
+
+@printindex vr
+
+@node Concept Index
+@unnumbered Concept Index
+
+@printindex cp
+
+@bye

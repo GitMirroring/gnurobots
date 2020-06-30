@@ -18,3 +18,5 @@
 EXTRA_DIST =\
  contrib\
  Robots-HOWTO
+
+info_TEXINFOS = gnurobots.texi
