@@ -79,6 +79,29 @@ ui_status_init(UIStatus *self)
     }
 }
 
+static gchar*
+ui_status_num_delta_markup(glong before_num, glong after_num)
+{
+  gchar *retval;
+  if(before_num == after_num)
+    {
+      retval = g_strdup_printf("%ld", after_num);
+    }
+  else if (before_num < after_num)
+    {
+      retval = g_markup_printf_escaped ("%ld <span font-weight=\"bold\" foreground=\"blue\">+%ld</span>",
+			       after_num,
+			       after_num - before_num);
+    }
+  else
+    {
+      retval = g_markup_printf_escaped ("%ld <span font-weight=\"bold\" foreground=\"red\">%ld</span>",
+			       after_num,
+			       after_num - before_num);
+    }
+  return retval;
+}
+
 static void
 ui_status_update_status(UIStatus *self, GRobot_change *change)
 {
@@ -94,16 +117,20 @@ ui_status_update_status(UIStatus *self, GRobot_change *change)
 	  value = change->status_message;
 	  break;
 	case SHIELDS:
-	  value = g_strdup_printf("%ld", change->after_change.shields);
+	  value = ui_status_num_delta_markup(change->before_change.shields,
+					     change->after_change.shields);
 	  break;
 	case ENERGY:
-	  value = g_strdup_printf("%ld", change->after_change.energy);
+	  value = ui_status_num_delta_markup(change->before_change.energy,
+					     change->after_change.energy);
 	  break;
 	case SCORE:
-	  value = g_strdup_printf("%ld", change->after_change.score);
+	  value = ui_status_num_delta_markup(change->before_change.score,
+					     change->after_change.score);
 	  break;
 	case SHOTS:
-	  value = g_strdup_printf("%ld", change->after_change.shots);
+	  value = ui_status_num_delta_markup(change->before_change.shots,
+					     change->after_change.shots);
 	  break;
 	default:
 	  if(NULL != status_labels[i])
@@ -111,7 +138,7 @@ ui_status_update_status(UIStatus *self, GRobot_change *change)
 	}
       if(NULL != value && NULL != status_labels[i])
 	{
-	  gtk_label_set_text(status_labels[i], value);
+	  gtk_label_set_markup(status_labels[i], value);
 	}
       else if(NULL != value && NULL == status_labels[i])
 	{
@@ -182,6 +209,7 @@ ui_status_set_robot(UIStatus *self, GRobot *robot)
       if(NULL != value)
 	{
 	  GtkLabel *lab = GTK_LABEL(gtk_label_new(value));
+	  gtk_label_set_use_markup(lab, TRUE);
 	  gtk_table_attach_defaults(GTK_TABLE(self), GTK_WIDGET(lab), i, i + 1, 1, 2);
 	  gtk_widget_show(GTK_WIDGET(lab));
 	  status_labels[i] = lab; /* Hang on the labels so that status
