@@ -24,32 +24,33 @@
 
 enum conn_signals
 {
-	ROBOT_UPDATE,
-	LAST_CONN_SIGNAL
-};
-
-struct _UIStatusPrivate
-{
-  GRobot *robot;
-
-  gulong connected_signals[LAST_CONN_SIGNAL];
+ ROBOT_UPDATE,
+ LAST_CONN_SIGNAL
 };
 
 enum status_headings
 {
-   TURN,
-   ACTION,
-   ENERGY,
-   SHIELDS,
-   SHOTS,
-   SCORE,
-   LAST_HEADING
+ TURN,
+ ACTION,
+ ENERGY,
+ SHIELDS,
+ SHOTS,
+ SCORE,
+ LAST_HEADING
+};
+
+struct _UIStatusPrivate
+{
+  GRobot   *robot;
+
+  gchar    *last_status;
+  gint      status_count;
+  GtkLabel *status_labels[LAST_HEADING];
+  gulong    connected_signals[LAST_CONN_SIGNAL];
 };
 
 static const gchar *status_heading[] =				\
   {"Turn", "Action", "Energy", "Shields", "Shots", "Score"};
-
-static GtkLabel* status_labels[LAST_HEADING] = {0};
 
 G_DEFINE_TYPE(UIStatus, ui_status, GTK_TYPE_TABLE)
 
@@ -68,6 +69,8 @@ static void
 ui_status_init(UIStatus *self)
 {
   self->priv = g_malloc(sizeof(UIStatusPrivate));
+  self->priv->last_status = g_strdup("");
+  self->priv->status_count = 0;
 
   gtk_table_resize(GTK_TABLE(self), 2, 6);
 
@@ -114,7 +117,21 @@ ui_status_update_status(UIStatus *self, GRobot_change *change)
 	  value = g_strdup_printf("%ld", change->after_change.turn);
 	  break;
 	case ACTION:
-	  value = change->status_message;
+	  if(strcmp(change->status_message, self->priv->last_status) == 0)
+	    self->priv->status_count++;
+	  else
+	    {
+	      g_free(self->priv->last_status);
+	      self->priv->status_count = 1;
+	      self->priv->last_status = g_strdup(change->status_message);
+	    }
+
+	  if(self->priv->status_count > 1)
+	    value = g_markup_printf_escaped("%s <span font-weight=\"bold\" foreground=\"blue\">x%d</span>",
+					    change->status_message,
+					    self->priv->status_count);
+	  else
+	    value = g_strdup(change->status_message);
 	  break;
 	case SHIELDS:
 	  value = ui_status_num_delta_markup(change->before_change.shields,
@@ -133,17 +150,14 @@ ui_status_update_status(UIStatus *self, GRobot_change *change)
 					     change->after_change.shots);
 	  break;
 	default:
-	  if(NULL != status_labels[i])
+	  if(NULL != self->priv->status_labels[i])
 	    g_warning("ui_status_update_status: don't know how to update %d", i);
 	}
-      if(NULL != value && NULL != status_labels[i])
+      if(NULL != value && NULL != self->priv->status_labels[i])
 	{
-	  gtk_label_set_markup(status_labels[i], value);
+	  gtk_label_set_markup(self->priv->status_labels[i], value);
 	}
-      else if(NULL != value && NULL == status_labels[i])
-	{
-	  g_free(value); // Free the memory since it was never used
-	}
+      g_free(value); // Free the memory since it was never used
     }
 }
 
@@ -212,7 +226,7 @@ ui_status_set_robot(UIStatus *self, GRobot *robot)
 	  gtk_label_set_use_markup(lab, TRUE);
 	  gtk_table_attach_defaults(GTK_TABLE(self), GTK_WIDGET(lab), i, i + 1, 1, 2);
 	  gtk_widget_show(GTK_WIDGET(lab));
-	  status_labels[i] = lab; /* Hang on the labels so that status
+	  self->priv->status_labels[i] = lab; /* Hang on the labels so that status
 				     update can use them. */
 	}
     }
