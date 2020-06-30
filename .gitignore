@@ -24,5 +24,7 @@ ui/uitest
 /missing
 /compile
 *~
+*.swp
 *.info
 TAGS
+tags
