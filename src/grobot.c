@@ -530,7 +530,7 @@ gboolean g_robot_feel(GRobot *robot, gchar *str)
   gint shields_delta = 0;
   if (map_get_loc_thing_char(robot->map, x_to, y_to) == BADDIE)
     {
-      shields_delta = -10;
+      shields_delta = 10;
     }
 
   g_robot_stats_update(robot, "robot-feel", 4,
