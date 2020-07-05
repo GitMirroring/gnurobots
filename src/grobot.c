@@ -43,6 +43,28 @@ enum robot_stats
 	ARG_MAP
 };
 
+enum robot_actions
+{
+ ACTION_MOVE,
+ ACTION_TURN,
+ ACTION_FEEL,
+ ACTION_SMELL,
+ ACTION_LOOK,
+ ACTION_GRAB,
+ ACTION_ZAP,
+ ACTION_LAST_ACTION
+};
+
+static const glong action_energy_cost[ACTION_LAST_ACTION] =
+  {2, /* ACTION_MOVE */
+   2, /* ACTION_TURN */
+   1, /* ACTION_FEEL */
+   1, /* ACTION_SMELL */
+   1, /* ACTION_LOOK */
+   5, /* ACTION_GRAB */
+   10 /* ACTION_ZAP */
+  };
+
 static gchar *things[] = { "space", "food", "prize", "wall", "baddie",
 	"robot"
 };
@@ -390,7 +412,7 @@ gboolean g_robot_turn(GRobot *self, gint num_turns)
     return FALSE;
 
   g_robot_stats_update(self, "robot-turn", 2,
-		       ARG_ENERGY, self->priv->stats.energy - 1);
+		       ARG_ENERGY, self->priv->stats.energy - action_energy_cost[ACTION_TURN]);
 
   return(g_robot_turn(self, num_turns - turn));
 }
@@ -419,10 +441,7 @@ gboolean g_robot_move(GRobot *robot, gint steps)
     orientation = map_compute_clockwise_turn(orientation, 2);
   map_compute_facing_coords(x, y, orientation, &x_to, &y_to);
 
-  gint energy_delta = 0;
   gint shields_delta = 0;
-  /* no matter what, this took energy */
-  energy_delta = energy_delta - 2;
 
   switch (map_get_loc_thing_char(robot->priv->map, x_to, y_to))
     {
@@ -445,7 +464,7 @@ gboolean g_robot_move(GRobot *robot, gint steps)
     }
 
   g_robot_stats_update(robot, "robot-move", 6,
-		       ARG_ENERGY, robot->priv->stats.energy + energy_delta,
+		       ARG_ENERGY, robot->priv->stats.energy - action_energy_cost[ACTION_MOVE],
 		       ARG_SHIELDS, robot->priv->stats.shields + shields_delta,
 		       ARG_UNITS, robot->priv->stats.units + 1);
 
@@ -492,7 +511,7 @@ gboolean g_robot_smell(GRobot *robot, gchar *str)
     } /* for i */
 
   g_robot_stats_update(robot, "robot-smell", 2,
-		       ARG_ENERGY, robot->priv->stats.energy - 1);
+		       ARG_ENERGY, robot->priv->stats.energy - action_energy_cost[ACTION_SMELL]);
 
   return retval;
 }
@@ -529,7 +548,7 @@ gboolean g_robot_feel(GRobot *robot, gchar *str)
     }
 
   g_robot_stats_update(robot, "robot-feel", 4,
-		       ARG_ENERGY, robot->priv->stats.energy - 1,
+		       ARG_ENERGY, robot->priv->stats.energy - action_energy_cost[ACTION_FEEL],
 		       ARG_SHIELDS, robot->priv->stats.shields + shields_delta);
 
   return retval;
@@ -566,7 +585,7 @@ gboolean g_robot_look(GRobot *robot, gchar *str)
     }
 
   g_robot_stats_update(robot, "robot-look", 2,
-		       ARG_ENERGY, robot->priv->stats.energy - 1);
+		       ARG_ENERGY, robot->priv->stats.energy - action_energy_cost[ACTION_LOOK]);
 
   return retval;
 }
@@ -580,7 +599,6 @@ gboolean g_robot_grab(GRobot *robot)
     return FALSE;
 
   gboolean retval = FALSE;
-  const gint grab_energy_cost = 5;
   const gint food_energy_gain = 15;
   const gint baddie_shield_cost = 10;
   const gint prize_score_gain = 1;
@@ -591,7 +609,7 @@ gboolean g_robot_grab(GRobot *robot)
 
   map_compute_facing_coords(x, y, orientation, &x_to, &y_to);
 
-  gint energy_delta = - grab_energy_cost;
+  gint energy_delta = - action_energy_cost[ACTION_GRAB];
   gint shields_delta = 0;
   gint score_delta = 0;
 
@@ -661,7 +679,7 @@ gboolean g_robot_zap(GRobot *robot)
     }
 
   g_robot_stats_update(robot, "robot-zap", 4,
-		       ARG_ENERGY, robot->priv->stats.energy - 10,
+		       ARG_ENERGY, robot->priv->stats.energy - action_energy_cost[ACTION_ZAP],
 		       ARG_SHOTS, robot->priv->stats.shots + 1);
 
   return retval;
