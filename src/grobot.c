@@ -25,8 +25,6 @@
 #include <stdlib.h>
 #include <stdarg.h>
 
-G_DEFINE_TYPE(GRobot, g_robot, G_TYPE_OBJECT)
-
 enum robot_signals
 {
  DEATH,
@@ -52,22 +50,128 @@ static gint cthings[] = { SPACE, FOOD, PRIZE, WALL, BADDIE, ROBOT };
 
 static guint g_robot_signals[LAST_SIGNAL] = { 0 };
 
-static void g_robot_dispose(GObject *object);
-static void g_robot_finalize(GObject *object);
+struct _GRobotPrivate
+{
+  GRobot_stats stats;
 
-static void g_robot_set_property(GObject *object, guint prop_id,
-	const GValue *value, GParamSpec *pspec);
+  Map *map;
+};
 
-static void g_robot_get_property(GObject *object, guint prop_id,
-	GValue *value, GParamSpec * pspec);
-
-static GObjectClass *parent_class = NULL;
+G_DEFINE_TYPE_WITH_CODE(GRobot, g_robot, G_TYPE_OBJECT, G_ADD_PRIVATE(GRobot))
 
 static gint what_thing(const gchar *th);
 
-static void g_robot_init(GRobot *robot)
+static void
+g_robot_set_property(GObject *object, guint prop_id, const GValue *value,
+	GParamSpec *pspec)
 {
-  robot->priv = g_malloc0(sizeof(GRobot_stats));
+	GRobot *robot;
+	GObject *obj;
+
+	/* it's not null if we got it, but it might not be ours */
+	g_return_if_fail(G_IS_ROBOT(object));
+
+	robot = G_ROBOT(object);
+
+	switch (prop_id)
+	{
+	case ARG_SCORE:
+		robot->priv->stats.score = g_value_get_long(value);
+		break;
+	case ARG_ENERGY:
+		robot->priv->stats.energy = g_value_get_long(value);
+		break;
+	case ARG_SHIELDS:
+		robot->priv->stats.shields = g_value_get_long(value);
+		break;
+	case ARG_SHOTS:
+		robot->priv->stats.shots = g_value_get_long(value);
+		break;
+	case ARG_UNITS:
+		robot->priv->stats.units = g_value_get_long(value);
+		break;
+	case ARG_MAP:
+		if (robot->priv->map != NULL)
+		{
+			g_object_unref(robot->priv->map);
+		}
+
+		obj = g_value_get_object(value);
+		if (obj != NULL)
+		{
+		  robot->priv->map = (Map *) g_object_ref(obj);
+		}
+
+		else
+		{
+			robot->priv->map = NULL;
+		}
+		break;
+	default:
+		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+		break;
+	}
+}
+
+static void
+g_robot_get_property(GObject *object, guint prop_id, GValue *value,
+	GParamSpec *pspec)
+{
+	GRobot *robot;
+
+	/* it's not null if we got it, but it might not be ours */
+	g_return_if_fail(G_IS_ROBOT(object));
+
+	robot = G_ROBOT(object);
+
+	switch (prop_id)
+	{
+	case ARG_SCORE:
+		g_value_set_long(value, robot->priv->stats.score);
+		break;
+	case ARG_ENERGY:
+		g_value_set_long(value, robot->priv->stats.energy);
+		break;
+	case ARG_SHIELDS:
+		g_value_set_long(value, robot->priv->stats.shields);
+		break;
+	case ARG_SHOTS:
+		g_value_set_long(value, robot->priv->stats.shots);
+		break;
+	case ARG_UNITS:
+		g_value_set_long(value, robot->priv->stats.units);
+		break;
+	case ARG_MAP:
+		g_value_set_object(value, g_object_ref(G_OBJECT(robot->priv->map)));
+		break;
+	default:
+		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+		break;
+	}
+}
+
+static void g_robot_dispose(GObject *object)
+{
+  if (G_ROBOT(object)->priv->map != NULL)
+    {
+      g_object_unref(G_OBJECT(G_ROBOT(object)->priv->map));
+    }
+
+  G_OBJECT_CLASS(g_robot_parent_class)->dispose(object);
+}
+
+static void g_robot_finalize(GObject *object)
+{
+  if (G_ROBOT(object)->priv->map != NULL)
+    {
+      g_object_unref(G_OBJECT(G_ROBOT(object)->priv->map));
+    }
+  G_OBJECT_CLASS(g_robot_parent_class)->finalize(object);
+}
+
+static void g_robot_init(GRobot *self)
+{
+  self->priv = g_robot_get_instance_private(self);
 }
 
 static void g_robot_class_init(GRobotClass *klass)
@@ -75,8 +179,6 @@ static void g_robot_class_init(GRobotClass *klass)
 	GObjectClass *gobject_class;
 
 	gobject_class = (GObjectClass *) klass;
-
-	parent_class = g_type_class_ref(G_TYPE_OBJECT);
 
 	gobject_class->dispose = g_robot_dispose;
 	gobject_class->finalize = g_robot_finalize;
@@ -143,95 +245,6 @@ static void g_robot_class_init(GRobotClass *klass)
 		       G_TYPE_POINTER  /* param_types */);
 }
 
-static void
-g_robot_set_property(GObject *object, guint prop_id, const GValue *value,
-	GParamSpec *pspec)
-{
-	GRobot *robot;
-	GObject *obj;
-
-	/* it's not null if we got it, but it might not be ours */
-	g_return_if_fail(G_IS_ROBOT(object));
-
-	robot = G_ROBOT(object);
-
-	switch (prop_id)
-	{
-	case ARG_SCORE:
-		robot->priv->score = g_value_get_long(value);
-		break;
-	case ARG_ENERGY:
-		robot->priv->energy = g_value_get_long(value);
-		break;
-	case ARG_SHIELDS:
-		robot->priv->shields = g_value_get_long(value);
-		break;
-	case ARG_SHOTS:
-		robot->priv->shots = g_value_get_long(value);
-		break;
-	case ARG_UNITS:
-		robot->priv->units = g_value_get_long(value);
-		break;
-	case ARG_MAP:
-		if (robot->map != NULL)
-		{
-			g_object_unref(robot->map);
-		}
-
-		obj = g_value_get_object(value);
-		if (obj != NULL)
-		{
-		  robot->map = (Map *) g_object_ref(obj);
-		}
-
-		else
-		{
-			robot->map = NULL;
-		}
-		break;
-	default:
-		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
-		break;
-	}
-}
-
-static void
-g_robot_get_property(GObject *object, guint prop_id, GValue *value,
-	GParamSpec *pspec)
-{
-	GRobot *robot;
-
-	/* it's not null if we got it, but it might not be ours */
-	g_return_if_fail(G_IS_ROBOT(object));
-
-	robot = G_ROBOT(object);
-
-	switch (prop_id)
-	{
-	case ARG_SCORE:
-		g_value_set_long(value, robot->priv->score);
-		break;
-	case ARG_ENERGY:
-		g_value_set_long(value, robot->priv->energy);
-		break;
-	case ARG_SHIELDS:
-		g_value_set_long(value, robot->priv->shields);
-		break;
-	case ARG_SHOTS:
-		g_value_set_long(value, robot->priv->shots);
-		break;
-	case ARG_UNITS:
-		g_value_set_long(value, robot->priv->units);
-		break;
-	case ARG_MAP:
-		g_value_set_object(value, g_object_ref(G_OBJECT(robot->map)));
-		break;
-	default:
-		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
-		break;
-	}
-}
-
 GRobot *g_robot_new(glong energy, glong shields, glong units, glong shots,
 		    Map *map)
 {
@@ -244,30 +257,12 @@ GRobot *g_robot_new(glong energy, glong shields, glong units, glong shots,
 			"shots", shots, "map", map, NULL));
 }
 
-static void g_robot_dispose(GObject *object)
-{
-	GRobot *robot = G_ROBOT(object);
-
-	g_free(robot->priv);
-	if (robot->map != NULL)
-	{
-		g_object_unref(G_OBJECT(robot->map));
-	}
-
-	parent_class->dispose(object);
-}
-
-static void g_robot_finalize(GObject *object)
-{
-	parent_class->finalize(object);
-}
-
 gboolean
 g_robot_is_alive(GRobot *self)
 {
   g_return_val_if_fail(G_IS_ROBOT(self), FALSE);
 
-  return(self->priv->energy > 0 && self->priv->shields > 0);
+  return(self->priv->stats.energy > 0 && self->priv->stats.shields > 0);
 }
 
 glong
@@ -275,7 +270,7 @@ g_robot_get_turn(GRobot *self)
 {
   g_return_val_if_fail(G_IS_ROBOT(self), -999);
 
-  return(self->priv->turn);
+  return(self->priv->stats.turn);
 }
 
 glong
@@ -283,7 +278,7 @@ g_robot_get_shields(GRobot *self)
 {
   g_return_val_if_fail(G_IS_ROBOT(self), -999);
 
-  return(self->priv->shields);
+  return(self->priv->stats.shields);
 }
 
 glong
@@ -291,7 +286,7 @@ g_robot_get_score(GRobot *self)
 {
   g_return_val_if_fail(G_IS_ROBOT(self), -999);
 
-  return(self->priv->score);
+  return(self->priv->stats.score);
 }
 
 glong
@@ -299,7 +294,7 @@ g_robot_get_shots(GRobot *self)
 {
   g_return_val_if_fail(G_IS_ROBOT(self), -999);
 
-  return(self->priv->shots);
+  return(self->priv->stats.shots);
 }
 
 glong
@@ -307,7 +302,7 @@ g_robot_get_energy(GRobot *self)
 {
   g_return_val_if_fail(G_IS_ROBOT(self), -999);
 
-  return(self->priv->energy);
+  return(self->priv->stats.energy);
 }
 
 static gboolean
@@ -319,7 +314,7 @@ g_robot_stats_update(GRobot *self,
   g_return_val_if_fail(num_args % 2 == 0, FALSE);
 
   /* Always update turn. */
-  self->priv->turn = self->priv->turn + 1;
+  self->priv->stats.turn = self->priv->stats.turn + 1;
 
   GRobot_change *change;
   change = g_malloc(sizeof(GRobot_change));
@@ -338,19 +333,19 @@ g_robot_stats_update(GRobot *self,
       switch (arg_stat)
 	{
 	case ARG_SCORE:
-	  self->priv->score = arg_value;
+	  self->priv->stats.score = arg_value;
 	  break;
 	case ARG_ENERGY:
-	  self->priv->energy = arg_value;
+	  self->priv->stats.energy = arg_value;
 	  break;
 	case ARG_SHIELDS:
-	  self->priv->shields = arg_value;
+	  self->priv->stats.shields = arg_value;
 	  break;
 	case ARG_SHOTS:
-	  self->priv->shots = arg_value;
+	  self->priv->stats.shots = arg_value;
 	  break;
 	case ARG_UNITS:
-	  self->priv->units = arg_value;
+	  self->priv->stats.units = arg_value;
 	  break;
 	default:
 	  g_critical("g_robot_stats_update: Unknown stat type: %d; value: %d", arg_stat, arg_value);
@@ -381,7 +376,7 @@ gboolean g_robot_turn(GRobot *self, gint num_turns)
 
   gint x, y, orientation;
 
-  if(!map_find_thing(self->map, self, &x, &y, &orientation))
+  if(!map_find_thing(self->priv->map, self, &x, &y, &orientation))
     {
       g_warning("g_robot_turn: robot not found on map.");
       return FALSE;
@@ -391,11 +386,11 @@ gboolean g_robot_turn(GRobot *self, gint num_turns)
   if(num_turns < 0)
     turn = turn * -1;
 
-  if(!map_thing_turn_clockwise(self->map, x, y, turn))
+  if(!map_thing_turn_clockwise(self->priv->map, x, y, turn))
     return FALSE;
 
   g_robot_stats_update(self, "robot-turn", 2,
-		       ARG_ENERGY, self->priv->energy - 1);
+		       ARG_ENERGY, self->priv->stats.energy - 1);
 
   return(g_robot_turn(self, num_turns - turn));
 }
@@ -403,7 +398,7 @@ gboolean g_robot_turn(GRobot *self, gint num_turns)
 gboolean g_robot_move(GRobot *robot, gint steps)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
-  g_return_val_if_fail(robot->map != NULL, FALSE);
+  g_return_val_if_fail(robot->priv->map != NULL, FALSE);
 
   if(!g_robot_is_alive(robot))
     return FALSE;
@@ -414,7 +409,7 @@ gboolean g_robot_move(GRobot *robot, gint steps)
 
   /* determine changes to x,y */
   gint x_to, y_to, x, y, orientation;
-  if(!map_find_thing(robot->map, robot, &x, &y, &orientation))
+  if(!map_find_thing(robot->priv->map, robot, &x, &y, &orientation))
     {
       g_warning("g_robot_move: robot not found on map.");
       return FALSE;
@@ -429,11 +424,11 @@ gboolean g_robot_move(GRobot *robot, gint steps)
   /* no matter what, this took energy */
   energy_delta = energy_delta - 2;
 
-  switch (map_get_loc_thing_char(robot->map, x_to, y_to))
+  switch (map_get_loc_thing_char(robot->priv->map, x_to, y_to))
     {
     case SPACE:
       /* move the robot there */
-      retval = map_move(robot->map, x, y, x_to, y_to);
+      retval = map_move(robot->priv->map, x, y, x_to, y_to);
       break;
     case BADDIE:
       /* Damage */
@@ -450,9 +445,9 @@ gboolean g_robot_move(GRobot *robot, gint steps)
     }
 
   g_robot_stats_update(robot, "robot-move", 6,
-		       ARG_ENERGY, robot->priv->energy + energy_delta,
-		       ARG_SHIELDS, robot->priv->shields + shields_delta,
-		       ARG_UNITS, robot->priv->units + 1);
+		       ARG_ENERGY, robot->priv->stats.energy + energy_delta,
+		       ARG_SHIELDS, robot->priv->stats.shields + shields_delta,
+		       ARG_UNITS, robot->priv->stats.units + 1);
 
   if(!retval) // Bail out if we failed
     return(retval);
@@ -468,7 +463,7 @@ gboolean g_robot_move(GRobot *robot, gint steps)
 gboolean g_robot_smell(GRobot *robot, gchar *str)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
-  g_return_val_if_fail(robot->map != NULL, FALSE);
+  g_return_val_if_fail(robot->priv->map != NULL, FALSE);
 
   if(!g_robot_is_alive(robot))
     return FALSE;
@@ -480,7 +475,7 @@ gboolean g_robot_smell(GRobot *robot, gchar *str)
   th = what_thing(str);
   /* Determine Robot x, y */
   gint x, y;
-  map_find_thing(robot->map, robot, &x, &y, NULL);
+  map_find_thing(robot->priv->map, robot, &x, &y, NULL);
 
   /* Smell for the thing */
   for (i = x - 1; i <= x + 1; i++)
@@ -488,7 +483,7 @@ gboolean g_robot_smell(GRobot *robot, gchar *str)
       for (j = y - 1; j <= y + 1; j++)
 	{
 	  if (!(i == x && j == y)
-	      && map_get_loc_thing_char(robot->map, i, j) == th)
+	      && map_get_loc_thing_char(robot->priv->map, i, j) == th)
 	    {
 	      /* Found it */
 	      retval = TRUE;
@@ -497,7 +492,7 @@ gboolean g_robot_smell(GRobot *robot, gchar *str)
     } /* for i */
 
   g_robot_stats_update(robot, "robot-smell", 2,
-		       ARG_ENERGY, robot->priv->energy - 1);
+		       ARG_ENERGY, robot->priv->stats.energy - 1);
 
   return retval;
 }
@@ -505,7 +500,7 @@ gboolean g_robot_smell(GRobot *robot, gchar *str)
 gboolean g_robot_feel(GRobot *robot, gchar *str)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
-  g_return_val_if_fail(robot->map != NULL, FALSE);
+  g_return_val_if_fail(robot->priv->map != NULL, FALSE);
 
   if(!g_robot_is_alive(robot))
     return FALSE;
@@ -517,25 +512,25 @@ gboolean g_robot_feel(GRobot *robot, gchar *str)
 
   /* determine changes to x,y */
   gint x_to, y_to, x, y, orientation;
-  map_find_thing(robot->map, robot, &x, &y, &orientation);
+  map_find_thing(robot->priv->map, robot, &x, &y, &orientation);
 
   map_compute_facing_coords(x, y, orientation, &x_to, &y_to);
 
-  if (map_get_loc_thing_char(robot->map, x_to, y_to) == th)
+  if (map_get_loc_thing_char(robot->priv->map, x_to, y_to) == th)
     {
       retval = TRUE;
     }
 
   /* touching a baddie is hurtful */
   gint shields_delta = 0;
-  if (map_get_loc_thing_char(robot->map, x_to, y_to) == BADDIE)
+  if (map_get_loc_thing_char(robot->priv->map, x_to, y_to) == BADDIE)
     {
       shields_delta = -2;
     }
 
   g_robot_stats_update(robot, "robot-feel", 4,
-		       ARG_ENERGY, robot->priv->energy - 1,
-		       ARG_SHIELDS, robot->priv->shields + shields_delta);
+		       ARG_ENERGY, robot->priv->stats.energy - 1,
+		       ARG_SHIELDS, robot->priv->stats.shields + shields_delta);
 
   return retval;
 }
@@ -543,7 +538,7 @@ gboolean g_robot_feel(GRobot *robot, gchar *str)
 gboolean g_robot_look(GRobot *robot, gchar *str)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
-  g_return_val_if_fail(robot->map != NULL, FALSE);
+  g_return_val_if_fail(robot->priv->map != NULL, FALSE);
 
   if(!g_robot_is_alive(robot))
     return FALSE;
@@ -555,23 +550,23 @@ gboolean g_robot_look(GRobot *robot, gchar *str)
 
   /* determine changes to x,y */
   gint x_to, y_to, x, y, orientation;
-  map_find_thing(robot->map, robot, &x, &y, &orientation);
+  map_find_thing(robot->priv->map, robot, &x, &y, &orientation);
 
   map_compute_facing_coords(x, y, orientation, &x_to, &y_to);
 
-  while (map_get_loc_thing_char(robot->map, x_to, y_to) == SPACE)
+  while (map_get_loc_thing_char(robot->priv->map, x_to, y_to) == SPACE)
     {
       map_compute_facing_coords(x_to, y_to, orientation, &x_to, &y_to);
     }
 
   /* Outside the loop, we have found something */
-  if (map_get_loc_thing_char(robot->map, x_to, y_to) == th)
+  if (map_get_loc_thing_char(robot->priv->map, x_to, y_to) == th)
     {
       retval = TRUE;
     }
 
   g_robot_stats_update(robot, "robot-look", 2,
-		       ARG_ENERGY, robot->priv->energy - 1);
+		       ARG_ENERGY, robot->priv->stats.energy - 1);
 
   return retval;
 }
@@ -579,7 +574,7 @@ gboolean g_robot_look(GRobot *robot, gchar *str)
 gboolean g_robot_grab(GRobot *robot)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
-  g_return_val_if_fail(robot->map != NULL, FALSE);
+  g_return_val_if_fail(robot->priv->map != NULL, FALSE);
 
   if(!g_robot_is_alive(robot))
     return FALSE;
@@ -592,7 +587,7 @@ gboolean g_robot_grab(GRobot *robot)
 
   /* determine changes to x,y */
   gint x_to, y_to, x, y, orientation;
-  map_find_thing(robot->map, robot, &x, &y, &orientation);
+  map_find_thing(robot->priv->map, robot, &x, &y, &orientation);
 
   map_compute_facing_coords(x, y, orientation, &x_to, &y_to);
 
@@ -600,7 +595,7 @@ gboolean g_robot_grab(GRobot *robot)
   gint shields_delta = 0;
   gint score_delta = 0;
 
-  switch (map_get_loc_thing_char(robot->map, x_to, y_to))
+  switch (map_get_loc_thing_char(robot->priv->map, x_to, y_to))
     {
     case SPACE:
     case WALL:
@@ -624,12 +619,12 @@ gboolean g_robot_grab(GRobot *robot)
 
   /* only successful grabs get here */
   if(retval)
-    map_remove_thing(robot->map, x_to, y_to);
+    map_remove_thing(robot->priv->map, x_to, y_to);
 
   g_robot_stats_update(robot, "robot-grab", 6,
-		       ARG_ENERGY, robot->priv->energy + energy_delta,
-		       ARG_SHIELDS, robot->priv->shields + shields_delta,
-		       ARG_SCORE, robot->priv->score + score_delta);
+		       ARG_ENERGY, robot->priv->stats.energy + energy_delta,
+		       ARG_SHIELDS, robot->priv->stats.shields + shields_delta,
+		       ARG_SCORE, robot->priv->stats.score + score_delta);
 
   return retval;
 }
@@ -637,7 +632,7 @@ gboolean g_robot_grab(GRobot *robot)
 gboolean g_robot_zap(GRobot *robot)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
-  g_return_val_if_fail(robot->map != NULL, FALSE);
+  g_return_val_if_fail(robot->priv->map != NULL, FALSE);
 
   if(!g_robot_is_alive(robot))
     return FALSE;
@@ -646,12 +641,12 @@ gboolean g_robot_zap(GRobot *robot)
 
   /* determine changes to x,y */
   gint x_to, y_to, x, y, orientation;
-  map_find_thing(robot->map, robot, &x, &y, &orientation);
+  map_find_thing(robot->priv->map, robot, &x, &y, &orientation);
 
   map_compute_facing_coords(x, y, orientation, &x_to, &y_to);
 
   /* Did we destroy it? */
-  switch (map_get_loc_thing_char(robot->map, x_to, y_to))
+  switch (map_get_loc_thing_char(robot->priv->map, x_to, y_to))
     {
     case SPACE:
     case WALL:
@@ -661,13 +656,13 @@ gboolean g_robot_zap(GRobot *robot)
     case BADDIE:
     case FOOD:
     case PRIZE:
-      retval = map_remove_thing(robot->map, x_to, y_to);
+      retval = map_remove_thing(robot->priv->map, x_to, y_to);
       break;
     }
 
   g_robot_stats_update(robot, "robot-zap", 4,
-		       ARG_ENERGY, robot->priv->energy - 10,
-		       ARG_SHOTS, robot->priv->shots + 1);
+		       ARG_ENERGY, robot->priv->stats.energy - 10,
+		       ARG_SHOTS, robot->priv->stats.shots + 1);
 
   return retval;
 }

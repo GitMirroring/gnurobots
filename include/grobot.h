@@ -39,6 +39,7 @@ G_BEGIN_DECLS
 
 typedef struct _GRobot GRobot;
 typedef struct _GRobotClass GRobotClass;
+typedef struct _GRobotPrivate GRobotPrivate;
 
 typedef struct _GRobot_stats GRobot_stats;
 typedef struct _GRobot_change GRobot_change;
@@ -58,9 +59,7 @@ struct _GRobot_stats {
 struct _GRobot {
   GObject   object;
 
-  GRobot_stats *priv;
-
-  Map *map;
+  GRobotPrivate *priv;
 };
 
 struct _GRobotClass {
