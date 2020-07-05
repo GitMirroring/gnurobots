@@ -327,6 +327,48 @@ g_robot_get_energy(GRobot *self)
   return(self->priv->stats.energy);
 }
 
+glong
+g_robot_get_move_energy_cost()
+{
+  return action_energy_cost[ACTION_MOVE];
+}
+
+glong
+g_robot_get_turn_energy_cost()
+{
+  return action_energy_cost[ACTION_TURN];
+}
+
+glong
+g_robot_get_feel_energy_cost()
+{
+  return action_energy_cost[ACTION_FEEL];
+}
+
+glong
+g_robot_get_smell_energy_cost()
+{
+  return action_energy_cost[ACTION_SMELL];
+}
+
+glong
+g_robot_get_look_energy_cost()
+{
+  return action_energy_cost[ACTION_LOOK];
+}
+
+glong
+g_robot_get_grab_energy_cost()
+{
+  return action_energy_cost[ACTION_GRAB];
+}
+
+glong
+g_robot_get_zap_energy_cost()
+{
+  return action_energy_cost[ACTION_ZAP];
+}
+
 static gboolean
 g_robot_stats_update(GRobot *self,
 		     gchar *status_message,

@@ -97,6 +97,14 @@ glong       g_robot_get_energy      (GRobot *robot);
 glong       g_robot_get_score       (GRobot *robot);
 glong       g_robot_get_shots       (GRobot *self);
 
+glong       g_robot_get_move_energy_cost();
+glong       g_robot_get_turn_energy_cost();
+glong       g_robot_get_feel_energy_cost();
+glong       g_robot_get_smell_energy_cost();
+glong       g_robot_get_look_energy_cost();
+glong       g_robot_get_grab_energy_cost();
+glong       g_robot_get_zap_energy_cost();
+
 gboolean    g_robot_is_alive        (GRobot *self);
 
 G_END_DECLS

@@ -187,6 +187,42 @@ api_robot_is_alive (void)
   return SCM_BOOL (g_robot_is_alive (robot));
 }
 
+SCM
+api_robot_get_move_energy_cost(void)
+{
+  return scm_from_long (g_robot_get_move_energy_cost());
+}
+SCM
+api_robot_get_turn_energy_cost(void)
+{
+  return scm_from_long (g_robot_get_turn_energy_cost());
+}
+SCM
+api_robot_get_feel_energy_cost(void)
+{
+  return scm_from_long (g_robot_get_feel_energy_cost());
+}
+SCM
+api_robot_get_smell_energy_cost(void)
+{
+  return scm_from_long (g_robot_get_smell_energy_cost());
+}
+SCM
+api_robot_get_look_energy_cost(void)
+{
+  return scm_from_long (g_robot_get_look_energy_cost());
+}
+SCM
+api_robot_get_grab_energy_cost(void)
+{
+  return scm_from_long (g_robot_get_grab_energy_cost());
+}
+SCM
+api_robot_get_zap_energy_cost(void)
+{
+  return scm_from_long (g_robot_get_zap_energy_cost());
+}
+
 /************************************************************************
  * SCM catch_handler (void *data, SCM tag, SCM throw_args);             *
  *                                                                      *
@@ -288,6 +324,21 @@ api_init (void)
   define_gsubr ("robot-get-score", 0, 0, 0, api_robot_get_score);
   define_gsubr ("robot-is-alive?", 0, 0, 0, api_robot_is_alive);
   define_gsubr ("robot-set-move-delay!", 1, 0, 0, api_set_move_delay_x);
+
+  define_gsubr ("robot-get-move-energy-cost", 0, 0, 0,
+		api_robot_get_move_energy_cost);
+  define_gsubr ("robot-get-turn-energy-cost", 0, 0, 0,
+		api_robot_get_turn_energy_cost);
+  define_gsubr ("robot-get-feel-energy-cost", 0, 0, 0,
+		api_robot_get_feel_energy_cost);
+  define_gsubr ("robot-get-smell-energy-cost", 0, 0, 0,
+		api_robot_get_smell_energy_cost);
+  define_gsubr ("robot-get-look-energy-cost", 0, 0, 0,
+		api_robot_get_look_energy_cost);
+  define_gsubr ("robot-get-grab-energy-cost", 0, 0, 0,
+		api_robot_get_grab_energy_cost);
+  define_gsubr ("robot-get-zap-energy-cost", 0, 0, 0,
+		api_robot_get_zap_energy_cost);
 
   define_gsubr ("stop", 0, 0, 0, api_robot_stop);
   define_gsubr ("quit", 0, 0, 0, api_robot_stop);
