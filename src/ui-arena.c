@@ -134,7 +134,7 @@ ui_arena_class_init(UIArenaClass *klass)
 {
   for(gint i = 0; i < TILE_LAST; i++)
     {
-      tile_buf[i] = gdk_pixbuf_new_from_xpm_data(xpm[i]);
+      tile_buf[i] = gdk_pixbuf_new_from_xpm_data((const gchar **)xpm[i]);
       if(gdk_pixbuf_get_width(tile_buf[i]) != TILE_SIZE ||
 	 gdk_pixbuf_get_height(tile_buf[i]) != TILE_SIZE)
 	g_warning("ui_arena_class_init: tile %d has width %d; height %d. Expected %d",
