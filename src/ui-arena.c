@@ -66,6 +66,24 @@ static char** xpm[TILE_LAST] = \
    robot_north_xpm, robot_south_xpm, robot_east_xpm,
    robot_west_xpm, robot_xpm};
 
+struct _UIArenaAnimate
+{
+  UIArena *arena;
+  gint from_x;
+  gint from_y;
+  gint to_x;
+  gint to_y;
+  gint x_delta;
+  gint y_delta;
+  gint tile;
+  gint movement;
+
+  gint max_iteration;
+  gint iteration;
+};
+
+typedef struct _UIArenaAnimate UIArenaAnimate;
+
 struct _UIArenaPrivate
 {
   GtkDrawingArea *arena;
@@ -75,6 +93,8 @@ struct _UIArenaPrivate
 
   int width;
   int height;
+
+  GAsyncQueue *animation_queue;
 
   gulong connected_signals[LAST_CONN_SIGNAL];
 };
@@ -97,6 +117,8 @@ ui_arena_init(UIArena *self)
   self->priv->map = NULL;
   self->priv->width = 400;
   self->priv->height = 200;
+
+  self->priv->animation_queue = g_async_queue_new_full(g_free);
 
   /* Set Up the Graphical Map Display */
   self->priv->arena = GTK_DRAWING_AREA(gtk_drawing_area_new());
@@ -223,10 +245,17 @@ ui_arena_draw(UIArena *self)
     {
       for (col = 0; col < num_cols; col++)
 	{
-	  ui_arena_draw_tile(cr,
-			     tile_buf[ui_arena_get_loc_tile_index(self, col, row)],
-			     col * TILE_SIZE,
-			     row * TILE_SIZE);
+	  if(!(0 != g_async_queue_length(self->priv->animation_queue) &&
+	       ROBOT == map_get_loc_thing_char(self->priv->map, col, row)))
+	    ui_arena_draw_tile(cr,
+			       tile_buf[ui_arena_get_loc_tile_index(self, col, row)],
+			       col * TILE_SIZE,
+			       row * TILE_SIZE);
+	  else
+	    ui_arena_draw_tile(cr,
+			       tile_buf[TILE_SPACE],
+			       col * TILE_SIZE,
+			       row * TILE_SIZE);
 	}
     }
 
@@ -235,31 +264,87 @@ ui_arena_draw(UIArena *self)
   cairo_destroy(cr);
 }
 
+static gboolean
+ui_arena_animate(GAsyncQueue *animation_queue)
+{
+  UIArenaAnimate *animation = g_async_queue_pop(animation_queue);
+  if(NULL == animation)
+    return FALSE;
+  cairo_t *cr = gdk_cairo_create
+    ((GTK_WIDGET(UI_ARENA(animation->arena)->priv->arena))->window);
+  ui_arena_draw_tile
+    (cr,
+     tile_buf[TILE_SPACE],
+     animation->from_x,
+     animation->from_y);
+  ui_arena_draw_tile
+    (cr,
+     tile_buf[animation->tile],
+     animation->from_x + animation->x_delta * (animation->max_iteration - animation->iteration + 1) * animation->movement,
+     animation->from_y + animation->y_delta * (animation->max_iteration - animation->iteration + 1) * animation->movement);
+
+  gtk_widget_queue_draw_area
+    (GTK_WIDGET(UI_ARENA(animation->arena)->priv->arena),
+     (animation->from_x < animation->to_x ? animation->from_x : animation->to_x) * TILE_SIZE,
+     (animation->from_y < animation->to_y ? animation->from_y : animation->to_y) * TILE_SIZE,
+     abs(animation->from_x - animation->to_x) + TILE_SIZE,
+     abs(animation->from_y - animation->to_y) + TILE_SIZE);
+  gdk_window_process_all_updates();
+  cairo_destroy(cr);
+
+  animation->iteration = animation->iteration - 1;
+
+  UIArena *uiarena = UI_ARENA(animation->arena);
+  if(0 == animation->iteration)
+      g_free(animation);
+  else
+      g_async_queue_push_front(animation_queue, animation);
+
+  if(0 == g_async_queue_length(animation_queue))
+    {
+      ui_arena_draw(uiarena);
+      return FALSE;
+    }
+  else
+    return TRUE;
+
+}
+
 static void
 ui_arena_move_robot(UIArena *self, gint from_x, gint from_y,
 	gint to_x, gint to_y)
 {
-  gint bot_tile = TILE_ROBOT;
-  gint x_delta = 0, y_delta = 0;
+  UIArenaAnimate *animation = g_malloc(sizeof(UIArenaAnimate));
+  animation->arena = self;
+  animation->movement = TILE_SIZE / 16;
+  animation->max_iteration = 16;
+  animation->iteration = 16;
+  animation->tile = TILE_ROBOT;
+  animation->x_delta = 0;
+  animation->y_delta = 0;
+  animation->from_x = from_x * TILE_SIZE;
+  animation->from_y = from_y * TILE_SIZE;
+  animation->to_x = to_x * TILE_SIZE;
+  animation->to_y = to_y * TILE_SIZE;
   if(from_y - to_y > 0 && from_x - to_x == 0)
     {
-      y_delta = -1;
-      bot_tile = TILE_ROBOT_NORTH;
+      animation->y_delta = -1;
+      animation->tile = TILE_ROBOT_NORTH;
     }
   else if(from_y - to_y < 0 && from_x - to_x == 0)
     {
-      y_delta = 1;
-      bot_tile = TILE_ROBOT_SOUTH;
+      animation->y_delta = 1;
+      animation->tile = TILE_ROBOT_SOUTH;
     }
   else if(from_y - to_y == 0 && from_x - to_x < 0)
     {
-      x_delta = 1;
-      bot_tile = TILE_ROBOT_EAST;
+      animation->x_delta = 1;
+      animation->tile = TILE_ROBOT_EAST;
     }
   else if(from_y - to_y == 0 && from_x - to_x > 0)
     {
-      x_delta = -1;
-      bot_tile = TILE_ROBOT_WEST;
+      animation->x_delta = -1;
+      animation->tile = TILE_ROBOT_WEST;
     }
   else if(from_y == to_y && from_x == to_x)
     {
@@ -268,36 +353,22 @@ ui_arena_move_robot(UIArena *self, gint from_x, gint from_y,
     }
   else
     {
-      bot_tile = TILE_ROBOT;
+      animation->tile = TILE_ROBOT;
       g_warning("ui_arena_move_robot: Weird unknown robot direction (%d, %d)->(%d, %d). I'm Confused.",
 		from_x, from_y, to_x, to_y);
     }
 
-  cairo_t *cr = gdk_cairo_create((GTK_WIDGET(self->priv->arena))->window);
-
-  const static gint movement = TILE_SIZE / 16;
-
-  for (gint i = 1; i <= 16; i++)
+  if(0 == g_async_queue_length(self->priv->animation_queue))
     {
-      ui_arena_draw_tile(cr,
-			 tile_buf[TILE_SPACE],
-			 from_x * TILE_SIZE,
-			 from_y * TILE_SIZE);
-      ui_arena_draw_tile(cr,
-			 tile_buf[bot_tile],
-			 from_x * TILE_SIZE + x_delta * i * movement,
-			 from_y * TILE_SIZE + y_delta * i * movement);
-
-      gtk_widget_queue_draw_area(GTK_WIDGET(self->priv->arena),
-				 (from_x < to_x ? from_x : to_x) * TILE_SIZE,
-				 (from_y < to_y ? from_y : to_y) * TILE_SIZE,
-				 abs(from_x - to_x) * TILE_SIZE + TILE_SIZE,
-				 abs(from_y - to_y) * TILE_SIZE + TILE_SIZE);
-      gdk_window_process_all_updates();
-
-      g_usleep(USLEEP_TIME / 16);
-    } /* for i */
-  cairo_destroy(cr);
+      g_async_queue_push(self->priv->animation_queue, animation);
+      gdk_threads_add_timeout(USLEEP_TIME/10000, G_SOURCE_FUNC(ui_arena_animate), self->priv->animation_queue);
+      
+    }
+  else
+    { /* Entries in the queue mean that there should already be an
+	 animation timeout running */
+      g_async_queue_push(self->priv->animation_queue, animation);
+    }
 }
 
 void
