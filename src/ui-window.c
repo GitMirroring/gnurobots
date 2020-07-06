@@ -145,6 +145,7 @@ ui_window_about (GtkAction *action,
   g_object_unref (transparent);
 }
 
+#include "api.h"
 static GtkWidget *ui_window_menu()
 {
   GtkItemFactoryEntry menu_items[] =
@@ -153,6 +154,7 @@ static GtkWidget *ui_window_menu()
      {"/_File/_Open Map File", "<control>O", on_ui_window_map_load_file, 0, "<StockItem>", GTK_STOCK_OPEN},
      /* {"/_File/Open _Scheme File", "<control>S", print_hello, 0, "<StockItem>", GTK_STOCK_OPEN}, */
      {"/_File/_Quit", "<control>Q", on_ui_window_destroy, 0, "<StockItem>", GTK_STOCK_QUIT},
+     {"/_Scheme/_Interrupt", "<control>C", api_interrupt, 0, NULL, NULL},
      {"/_Help", NULL, NULL, 0, "<Branch>"},
      {"/_Help/_About", NULL, ui_window_about, 0, "<StockItem>", GTK_STOCK_ABOUT},
     };

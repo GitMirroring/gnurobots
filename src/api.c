@@ -19,6 +19,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>             /* for abs, free */
+#include <signal.h>
 
 #include <glib.h>
 #include <glib/gprintf.h>
@@ -262,6 +263,7 @@ static SCM catch_handler(void *data, SCM tag, SCM throw_args)
 static void
 api_repl_init(void)
 {
+  scm_c_eval_string("(sigaction SIGUSR1 (lambda (flags) (error \"User Interrupt\")))");
   scm_internal_catch(SCM_BOOL_T,
 		     (scm_t_catch_body) scm_c_use_module,
 		     "ice-9 readline",
@@ -351,12 +353,20 @@ api_init (void)
  * the Scheme program as argv[1] and the map file as argv[2]. The       *
  * program name is still argv[0].                                       *
  ************************************************************************/
-static void api_main_prog(void *closure, gint argc, gchar *argv[])
-{
-	api_init();
 
-	gchar *robot_program = argv[2];
-	api_load_robot_program(robot_program);
+static void
+api_main_prog(void *closure, gint argc, gchar *argv[])
+{
+  api_init();
+
+  gchar *robot_program = argv[2];
+  api_load_robot_program(robot_program);
+}
+
+void
+api_interrupt(void)
+{
+  raise(SIGUSR1);
 }
 
 gpointer

@@ -21,5 +21,6 @@
 #define _API_H
 
 gpointer        api_callback_scm                (gpointer data);
+void            api_interrupt                   (void);
 
 #endif /* _API_H */
