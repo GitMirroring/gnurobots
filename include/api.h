@@ -20,7 +20,7 @@
 #ifndef _API_H
 #define _API_H
 
-gpointer        api_callback_scm                (gpointer data);
 void            api_interrupt                   (void);
+GThread*        api_init                        (gint argc, gchar **argv, gpointer in_robot);
 
 #endif /* _API_H */

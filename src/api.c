@@ -31,7 +31,7 @@
 /* #include "main.h"               /\* for exit_nicely *\/ */
 #include "grobot.h"
 
-extern GRobot *robot;
+static GRobot *robot;
 
 static gboolean api_move_delay = TRUE;
 
@@ -285,22 +285,19 @@ api_repl_init(void)
 static void
 api_load_robot_program(gchar *robot_program)
 {
+  g_return_if_fail(robot_program != NULL);
+
   if (strlen(robot_program) != 0)
     {
       /* execute a Scheme file */
       g_printf("Robot program: %s\n", robot_program);
-      scm_c_primitive_load(robot_program);
-    }
-  else
-    {
-      g_printf
-	("Robot program not specified. Entering interactive mode..\n");
-      api_repl_init();
+      // TODO: this causes a crash---why?
+      //      scm_c_primitive_load(robot_program);
     }
 }
 
 static void
-api_init (void)
+api_define_procedures (void)
 {
   /* define some new builtins (hooks) so that they are available in
      Scheme. */
@@ -357,24 +354,29 @@ api_init (void)
 static void
 api_main_prog(void *closure, gint argc, gchar *argv[])
 {
-  api_init();
+  api_define_procedures();
 
-  gchar *robot_program = argv[2];
-  api_load_robot_program(robot_program);
+  g_print("argc: %d\n", argc);
+
+  if(argc > 1)
+    api_load_robot_program(argv[1]);
+
+  g_printf("Entering interactive mode (REPL)...\n");
+  api_repl_init();
 }
 
-void
-api_interrupt(void)
+struct _ProgramArguments
 {
-  raise(SIGUSR1);
-}
+  gint    argc;
+  gchar **argv;
+};
 
-gpointer
-api_callback_scm(gpointer data)
+typedef struct _ProgramArguments ProgramArguments;
+
+static gpointer
+api_callback_scm(ProgramArguments *args)
 {
 	/* Start Guile environment.  Does not exit */
-	char **main_argv = data;
-
 	g_printf("%s\n", PKGINFO);
 	g_printf("%s\n", COPYRIGHT);
 	g_printf("GNU Robots comes with ABSOLUTELY NO WARRANTY\n");
@@ -384,7 +386,29 @@ api_callback_scm(gpointer data)
 		("under certain conditions; see the file `COPYING' for details.\n");
 	g_printf("Loading Guile ... Please wait\n\n");
 
-	scm_boot_guile(0, main_argv, api_main_prog, NULL);
+	scm_boot_guile(args->argc, args->argv, api_main_prog, NULL);
 
 	return NULL; /* never gets here, but keeps compiler happy */
+}
+
+void
+api_interrupt(void)
+{
+  raise(SIGUSR1);
+}
+
+GThread*
+api_init(gint argc, gchar **argv, gpointer in_robot)
+{
+  g_return_val_if_fail(G_IS_ROBOT(in_robot), NULL);
+
+  robot = g_object_ref(G_ROBOT(in_robot));
+
+  ProgramArguments *args = g_malloc(sizeof(ProgramArguments));
+  args->argc = argc;
+  args->argv = argv;
+
+  GThread *guile_thread = g_thread_new("Guile Thread", (GThreadFunc) api_callback_scm, args);
+
+  return guile_thread;
 }

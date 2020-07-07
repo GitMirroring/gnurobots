@@ -23,6 +23,7 @@
 
 #include "grobot.h"
 #include "map.h"
+#include "api.h"
 
 #include "config.h"
 #include "configs.h"
@@ -145,7 +146,6 @@ ui_window_about (GtkAction *action,
   g_object_unref (transparent);
 }
 
-#include "api.h"
 static GtkWidget *ui_window_menu()
 {
   GtkItemFactoryEntry menu_items[] =
@@ -233,4 +233,10 @@ void ui_gui_main(GRobot *robot)
 	ui_status_set_robot(UI_STATUS(statustab), robot);
 	gtk_main();
         gdk_threads_leave();
+}
+
+GOptionGroup*
+ui_window_gtk_option_group()
+{
+  return gtk_get_option_group(FALSE);
 }
