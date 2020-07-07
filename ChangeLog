@@ -1,3 +1,77 @@
+2020-07-07  Matt Henry  <mcthenry+gnu@gmail.com>
+
+	* overhaul2 branch changes as of 2020-07-07:
+
+	* Code: Refactored code to reduce dependencies (much less of a web
+	of #includes)
+
+	* Code: Removed unneeded imports
+
+	* Code: Compiler warnings reduced through appropriate casting
+
+	* Code: Marked functions as static if only used in local .c file
+
+	* Code: Refactored file searching in main.c into a function using
+	the environment variable and the #define from configs.h
+
+	* Code: G_ADD_PRIVATE being used for private data throughout
+	(eliminates compiler warnings for deprecated features and
+	standardizes on latest method).
+
+	* Code: Signals are now the only means of communication between the UI
+	and the Map and Robot objects (no calling from unexpected threads)
+
+	* Commandline: modified GNU Robots to use GOption commandline
+	processing.
+
+	* Commandline/GTK: modified GNU Robots to accept (and process)
+	standard GTK commandline options.
+
+	* GUI: Added a menu bar containing File/Open Map; File/Quit;
+	Scheme/Interrupt and Help/About
+
+	* GUI: user can load a map using a GTK+ file picker widget
+
+	* GUI for robot statistics updated to use a normal GTK+ widget.
+	Robot statistics show deltas using color to highlight up/down
+	changes in the quantity.
+
+	* GUI: Delay is now done in the api.c file rather than in grobot.c.
+
+	* GUI: Cairo is now being used for the arena drawing (the old PixMap
+	method is deprecated)
+
+	* GUI: Map filename is now being displayed in the GUI
+
+	* GUI: Animation is now done using timers (no more sleeping on the GUI
+	thread).
+
+	* Scheme/GUI: added a menu option to allow the user to interrupt
+	scheme code.
+
+	* Scheme: added a new function robot-set-move-delay! to turn
+	on/off the move delay.
+
+	* Scheme: added getters for base action costs
+	(e.g. robot-get-move-energy-cost).
+
+	* Scheme: added getters for robot statistics
+	(e.g. robot-get-energy).
+
+	* Map Files: maps can now specify one or more locations where they want
+	the robot to spawn (it doesn't always have to be (1, 1)) by
+	putting an R in the location.
+
+	* Map: maps can now support orientation for any thing (sets the
+	stage for moving baddies, bullets, missiles, whatever).
+
+	* Documentation: added texi documentation (can build .info files,
+	.html files, ...), including adding Invoking gnurobots, function
+	and concept indices, ...
+
+	* Documentation: added doxygen-style documentation to grobot.c,
+	grobot.h and map.h
+
 2008-08-03  Bradley Smith  <brad@brad-smith.co.uk>
 
 	Adjust build system.
