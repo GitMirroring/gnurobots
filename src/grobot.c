@@ -396,6 +396,8 @@ g_robot_get_zap_energy_cost()
  * \param [in] num_args the number of arguments that follow.
  * \param [in] ... pairs of robot_stats enum entries (e.g. ARG_SCORE,
  * ARG_ENERGY) along with the values to set them to.
+ *
+ * \returns TRUE if it succeeds; FALSE otherwise.
  */
 static gboolean
 g_robot_stats_update(GRobot *self,
