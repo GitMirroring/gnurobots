@@ -369,6 +369,34 @@ g_robot_get_zap_energy_cost()
   return action_energy_cost[ACTION_ZAP];
 }
 
+/** Function to perform updates to robot statistics and to emit a
+ * signal on every status update.
+ *
+ * It's important to always use this function to modify the robot's
+ * statistics because:
+ * 1. It ensures consistent signal emission.
+ * 2. It performs testing and emits the robot-death signal if appropriate.
+ * 3. It automatically increments turns.
+ *
+ * Call the function using the robot_stats enum along with the new
+ * value to set.  
+ *
+ * The arguments will always come in pairs.  The following will set
+ * energy to 900 and set score to 5:
+ *
+ *    g_robot_stats_update(robot, "robot-move", 4, ARG_ENERGY, 900, ARG_SCORE, 5);
+ *
+ * \note It is vital that num_args be correctly set.
+ *
+ * \param [in, out] self the robot to update.
+ * \param [in] status message describing the change being made
+ * (usually something like "robot-move" to indicate that the robot
+ * being moved is the reason for the stats update).  It is safe to
+ * free this after making this call.
+ * \param [in] num_args the number of arguments that follow.
+ * \param [in] ... pairs of robot_stats enum entries (e.g. ARG_SCORE,
+ * ARG_ENERGY) along with the values to set them to.
+ */
 static gboolean
 g_robot_stats_update(GRobot *self,
 		     gchar *status_message,
@@ -737,19 +765,24 @@ gboolean g_robot_stop(GRobot *robot)
 	return TRUE;				/* never gets here */
 }
 
-static gint what_thing(const gchar *th)
+/** Scans the list of possible things (strings) and returns a cthing
+ *   (location character).
+ *
+ * My idea here is that by return -1 on error, this won't match
+ * anything in the list of cthings.  That way, the function that uses
+ * what_thing to determine the cthing doesn't have to care if the call
+ * failed or not.  This helps me keep the code simple, since now I
+ * don't have to add a branch for failure, but which also decrements
+ * energy.
+ *
+ * \param[in] th string representing the location type.
+ * \sa g_robot_feel g_robot_smell g_robot_look
+ *
+ * \returns -1 if not found in the list.
+ */
+static gint
+what_thing(const gchar *th)
 {
-	/* what_thing - this function scans the list of possible things
-	   (strings) and returns a cthing.  Returns -1 if not found in the
-	   list. */
-
-	/* My idea here is that by return -1 on error, this won't match
-	   anything in the list of cthings.  That way, the function that
-	   uses what_thing to determine the cthing doesn't have to care if
-	   the call failed or not.  This helps me keep the code simple,
-	   since now I don't have to add a branch for failure, but which
-	   also decrements energy. */
-
 	gint i;
 
 	for (i = 0; i < 6; i++)
