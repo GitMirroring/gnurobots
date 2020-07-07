@@ -24,6 +24,10 @@
 
 G_BEGIN_DECLS
 
+/** Normal GObject function to get the type (makes G_TYPE_MAP work,
+ * for instance).
+ */
+GType map_get_type(void) G_GNUC_CONST;
 
 #define G_TYPE_MAP			  map_get_type()
 
