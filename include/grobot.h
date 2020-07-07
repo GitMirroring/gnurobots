@@ -115,14 +115,14 @@ struct _GRobot_change {
  * @{
  */
 
-/**
- * Creates a new GRobot.
+/** Creates a new GRobot.
  *
  * \param[in] energy is the robot's starting energy (should be a number > 0).  DEFAULT_ENERGY is a typical starting setting.
  * \param[in] shield is the robot's starting shields (should be a number > 0).  DEFAULT_SHIELDS is a typical starting setting.
  * \param[in] units is the starting value for units (typically 0).
  * \param[in] shots is the starting value for shots (typically 0).
  * \param[in] map is the map the robot will be moving around on.
+ *
  * \returns a new GRobot*.
  */
 GRobot* g_robot_new(long energy, long shield, long units, long shots,
