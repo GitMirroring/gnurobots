@@ -374,6 +374,7 @@ g_robot_get_zap_energy_cost()
  *
  * It's important to always use this function to modify the robot's
  * statistics because:
+ *
  * 1. It ensures consistent signal emission.
  * 2. It performs testing and emits the robot-death signal if appropriate.
  * 3. It automatically increments turns.
@@ -389,10 +390,10 @@ g_robot_get_zap_energy_cost()
  * \note It is vital that num_args be correctly set.
  *
  * \param [in, out] self the robot to update.
- * \param [in] status message describing the change being made
- * (usually something like "robot-move" to indicate that the robot
- * being moved is the reason for the stats update).  It is safe to
- * free this after making this call.
+ * \param [in] status_message describing the change being made
+ *        (usually something like "robot-move" to indicate that the
+ *        robot being moved is the reason for the stats update).  It
+ *        is safe to free this after making this call.
  * \param [in] num_args the number of arguments that follow.
  * \param [in] ... pairs of robot_stats enum entries (e.g. ARG_SCORE,
  * ARG_ENERGY) along with the values to set them to.
