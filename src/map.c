@@ -186,6 +186,7 @@ map_init (Map *self)
   self->priv->max_y = 0;
   self->priv->mass_update = FALSE;
   self->priv->map_filename = NULL;
+  self->priv->robot_starting_locs = NULL;
 }
 
 gboolean
