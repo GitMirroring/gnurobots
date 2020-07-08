@@ -196,7 +196,6 @@ static void ui_window_postinit()
 static void
 ui_window_init(Map *map, GRobot *robot)
 {
-  gtk_init(0, NULL);
   mainwin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
   g_signal_connect(G_OBJECT(mainwin), "destroy",
 		   G_CALLBACK(on_ui_window_destroy), NULL);
@@ -229,5 +228,5 @@ ui_window_main(Map *map, GRobot *robot)
 GOptionGroup*
 ui_window_gtk_option_group()
 {
-  return gtk_get_option_group(FALSE);
+  return gtk_get_option_group(TRUE);
 }
