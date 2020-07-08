@@ -24,8 +24,7 @@
 
 G_BEGIN_DECLS
 
-gboolean      ui_gui_init();
-void          ui_gui_main(GRobot *robot);
+void          ui_window_main(Map *map, GRobot *robot);
 GOptionGroup* ui_window_gtk_option_group();
 
 G_END_DECLS

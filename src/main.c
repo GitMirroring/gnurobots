@@ -315,17 +315,15 @@ main(int argc, char **argv)
   /* Place the Robot on the Map */
   map_auto_place_robot(map, robot);
 
-  /* Initialize the GUI */
-  g_printf("Loading GTK Interface ... Please wait\n\n");
-  ui_gui_init(map, robot);
-
   g_signal_connect(G_OBJECT(robot), "death",
 		   G_CALLBACK(print_robot_summary), NULL);
 
   /* Initialize Guile/Scheme */
   GThread *guile_thread = api_init(argc, argv, robot);
 
-  ui_gui_main(robot);
+  /* Initialize the GUI */
+  g_printf("Loading GTK Interface ... Please wait\n\n");
+  ui_window_main(map, robot);
 
   print_robot_summary(robot);
   g_thread_unref(guile_thread);

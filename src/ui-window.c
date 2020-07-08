@@ -172,8 +172,31 @@ static GtkWidget *ui_window_menu()
   return(gtk_item_factory_get_widget(item_factory, "<GnurobotsMain>"));
 }
 
-static void ui_window_init(Map *map, GRobot *robot)
+static void ui_window_postinit()
 {
+  GtkWidget *vbox;
+
+  vbox = gtk_vbox_new(FALSE, 2);
+
+  gtk_box_pack_start(GTK_BOX(vbox), menubar, TRUE, TRUE, 0);
+  gtk_box_pack_start(GTK_BOX(vbox), arena, TRUE, TRUE, 0);
+  gtk_box_pack_start(GTK_BOX(vbox), statustab, TRUE, TRUE, 0);
+  gtk_box_pack_start(GTK_BOX(vbox), cmdwin, TRUE, TRUE, 0);
+
+  gtk_container_add(GTK_CONTAINER(mainwin), vbox);
+
+  gtk_widget_show(menubar);
+  gtk_widget_show(cmdwin);
+  gtk_widget_show(statustab);
+  gtk_widget_show(arena);
+  gtk_widget_show(vbox);
+  gtk_widget_show(mainwin);
+}
+
+static void
+ui_window_init(Map *map, GRobot *robot)
+{
+  gtk_init(0, NULL);
   mainwin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
   g_signal_connect(G_OBJECT(mainwin), "destroy",
 		   G_CALLBACK(on_ui_window_destroy), NULL);
@@ -187,52 +210,20 @@ static void ui_window_init(Map *map, GRobot *robot)
 
   arena = ui_arena_new(map);
   statustab = ui_status_new();
+  ui_status_set_robot(UI_STATUS(statustab), robot);
+
+  ui_window_postinit();
 }
 
-static void ui_window_postinit()
-{
-	GtkWidget *vbox;
-
-	vbox = gtk_vbox_new(FALSE, 2);
-
-	/* TODO: Add menu first etc */
-	gtk_box_pack_start(GTK_BOX(vbox), menubar, TRUE, TRUE, 0);
-	gtk_box_pack_start(GTK_BOX(vbox), arena, TRUE, TRUE, 0);
-	gtk_box_pack_start(GTK_BOX(vbox), statustab, TRUE, TRUE, 0);
-	gtk_box_pack_start(GTK_BOX(vbox), cmdwin, TRUE, TRUE, 0);
-
-	gtk_container_add(GTK_CONTAINER(mainwin), vbox);
-
-	gtk_widget_show(menubar);
-	gtk_widget_show(cmdwin);
-	gtk_widget_show(statustab);
-	gtk_widget_show(arena);
-	gtk_widget_show(vbox);
-	gtk_widget_show(mainwin);
-}
-
-gboolean ui_gui_init(Map *map, GRobot *robot)
+void
+ui_window_main(Map *map, GRobot *robot)
 {
   gdk_threads_init();
   gdk_threads_enter();
-  gtk_init(0, NULL);
-
   ui_window_init(map, robot);
-  
+
+  gtk_main();
   gdk_threads_leave();
-
-  return((NULL == mainwin)? FALSE: TRUE);
-}
-
-void ui_gui_main(GRobot *robot)
-{
-        gdk_threads_enter();
-	ui_window_postinit();
-	/* draw the map */
-	ui_arena_draw(UI_ARENA(arena));
-	ui_status_set_robot(UI_STATUS(statustab), robot);
-	gtk_main();
-        gdk_threads_leave();
 }
 
 GOptionGroup*
