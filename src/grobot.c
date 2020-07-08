@@ -215,7 +215,7 @@ g_robot_class_init(GRobotClass *klass)
      g_param_spec_long("score",
 		       "Score",
 		       "current Score of the Robot",
-		       G_MINLONG, G_MAXLONG, 0,
+		       0, G_MAXLONG, 0,
 		       G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 
   g_object_class_install_property
@@ -223,7 +223,7 @@ g_robot_class_init(GRobotClass *klass)
      g_param_spec_long("energy",
 		       "Energy",
 		       "current Energy-level of the Robot",
-		       G_MINLONG, G_MAXLONG, 0,
+		       G_MINLONG, G_MAXLONG, DEFAULT_ENERGY,
 		       G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 
   g_object_class_install_property
@@ -231,7 +231,7 @@ g_robot_class_init(GRobotClass *klass)
      g_param_spec_long("shields",
 		       "Shields",
 		       "current Shield-level of the Robot",
-		       G_MINLONG, G_MAXLONG, 0,
+		       G_MINLONG, G_MAXLONG, DEFAULT_SHIELDS,
 		       G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 
   g_object_class_install_property
@@ -239,7 +239,7 @@ g_robot_class_init(GRobotClass *klass)
      g_param_spec_long("units",
 		       "Units",
 		       "Units walked by the Robot so far",
-		       G_MINLONG, G_MAXLONG, 0,
+		       0, G_MAXLONG, 0,
 		       G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 
   g_object_class_install_property
@@ -247,7 +247,7 @@ g_robot_class_init(GRobotClass *klass)
      g_param_spec_long("shots",
 		       "Shots",
 		       "Number of Shots fired by the Robot",
-		       G_MINLONG, G_MAXLONG, 0,
+		       0, G_MAXLONG, 0,
 		       G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 
   g_object_class_install_property
