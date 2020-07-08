@@ -34,6 +34,14 @@ struct _MapPrivate
   GSList        *robot_starting_locs;
 };
 
+enum map_properties
+  {
+   MAP_PROP_ZERO,
+   MAP_PROP_MAX_X,
+   MAP_PROP_MAX_Y,
+   MAP_PROP_LAST_PROP
+  };
+
 G_DEFINE_TYPE(Map, map, G_TYPE_OBJECT);
 
 enum
@@ -96,6 +104,56 @@ map_finalize (GObject *obj)
   G_OBJECT_CLASS (map_parent_class)->finalize (obj);
 }
 
+static void
+map_set_property(GObject *object, guint prop_id, const GValue *value,
+	GParamSpec *pspec)
+{
+  Map *map;
+
+  /* it's not null if we got it, but it might not be ours */
+  g_return_if_fail(G_IS_MAP(object));
+
+  map = MAP(object);
+
+  switch (prop_id)
+    {
+    case MAP_PROP_MAX_X:
+      map->priv->max_x = g_value_get_int(value);
+      break;
+    case MAP_PROP_MAX_Y:
+      map->priv->max_y = g_value_get_int(value);
+      break;
+    default:
+      G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+      break;
+    }
+}
+
+static void
+map_get_property(GObject *object, guint prop_id, GValue *value,
+	GParamSpec *pspec)
+{
+  Map *map;
+
+  /* it's not null if we got it, but it might not be ours */
+  g_return_if_fail(G_IS_MAP(object));
+
+  map = MAP(object);
+
+  switch (prop_id)
+    {
+    case MAP_PROP_MAX_X:
+      g_value_set_int(value, map->priv->max_x);
+      break;
+    case MAP_PROP_MAX_Y:
+      g_value_set_int(value, map->priv->max_y);
+      break;
+    default:
+      G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+      break;
+    }
+}
+
 void
 map_class_init (MapClass *klass)
 {
@@ -104,6 +162,23 @@ map_class_init (MapClass *klass)
   gobject_class = G_OBJECT_CLASS(klass);
   gobject_class->constructed = map_constructed;
   gobject_class->finalize = map_finalize;
+  gobject_class->set_property = map_set_property;
+  gobject_class->get_property = map_get_property;
+
+  g_object_class_install_property
+    (G_OBJECT_CLASS(klass), MAP_PROP_MAX_X,
+     g_param_spec_int("max_x",
+		      "Maximum X",
+		      "Maximum X-value for the map.",
+		      0, G_MAXINT, DEFAULT_MAP_COLUMNS,
+		      G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
+  g_object_class_install_property
+    (G_OBJECT_CLASS(klass), MAP_PROP_MAX_Y,
+     g_param_spec_int("max_y",
+		      "Maximum Y",
+		      "Maximum Y-value for the map.",
+		      0, G_MAXINT, DEFAULT_MAP_ROWS,
+		      G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 
   map_signals[MAP_UPDATE] =
     g_signal_new("map-update",
@@ -518,28 +593,6 @@ map_load_stream (Map *self, FILE *stream)
   g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
 }
 
-static gboolean
-map_set_max_x(Map *self, const gint max_x)
-{
-  g_return_val_if_fail(G_IS_MAP (self), FALSE);
-  g_return_val_if_fail(NULL == self->priv->_map, FALSE);
-  g_return_val_if_fail(max_x > 0, FALSE);
-
-  self->priv->max_x = max_x;
-  return(TRUE);
-}
-
-static gboolean
-map_set_max_y(Map *self, const gint max_y)
-{
-  g_return_val_if_fail(G_IS_MAP (self), FALSE);
-  g_return_val_if_fail(NULL == self->priv->_map, FALSE);
-  g_return_val_if_fail(max_y > 0, FALSE);
-
-  self->priv->max_y = max_y;
-  return(TRUE);
-}
-
 gint
 map_get_max_x(Map *self)
 {
@@ -565,12 +618,11 @@ map_new_blank (gint num_rows, gint num_cols)
       return(NULL);
     }
   
-  Map *map = MAP(g_object_new (map_get_type(), NULL));
-  if(map_set_max_x(map, num_cols) &&
-     map_set_max_y(map, num_rows))
-    map_init_map(map);
-  else
-    g_error("map_new_blank: Failed to initialize map.\n");
+  Map *map = MAP(g_object_new (map_get_type(),
+			       "max_x", num_cols,
+			       "max_y", num_rows,
+			       NULL));
+  map_init_map(map);
 
   return(map);
 }
