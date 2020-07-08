@@ -23,15 +23,12 @@
 #include <glib.h>
 #include <glib/gprintf.h>
 
-#include <getopt.h>     /* for GNU getopt_long */
-
-#include "grobot.h"     /* the robot structure, and robot manipulation routines */
-
-#include "api.h"	/* robot API, as Scheme functions */
-#include "ui-window.h"
 #include "config.h"
 #include "configs.h"
+#include "grobot.h"     /* the robot structure, and robot manipulation routines */
+#include "api.h"	/* robot API, as Scheme functions */
 #include "map.h"	/* Game Map */
+#include "ui-window.h"
 
 /** Checks if a file is a readable file. 
  * 
