@@ -170,7 +170,7 @@ static GOptionEntry entries[] =
  *
  * \param[in] robot the robot whose summary is to be printed.
  */
-void
+static void
 print_robot_summary(GRobot *robot)
 {
   g_return_if_fail(G_IS_ROBOT(robot));
