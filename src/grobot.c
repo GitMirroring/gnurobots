@@ -172,7 +172,8 @@ g_robot_get_property(GObject *object, guint prop_id, GValue *value,
 	}
 }
 
-static void g_robot_dispose(GObject *object)
+static void
+g_robot_dispose(GObject *object)
 {
   if (G_ROBOT(object)->priv->map != NULL)
     {
@@ -182,7 +183,8 @@ static void g_robot_dispose(GObject *object)
   G_OBJECT_CLASS(g_robot_parent_class)->dispose(object);
 }
 
-static void g_robot_finalize(GObject *object)
+static void
+g_robot_finalize(GObject *object)
 {
   if (G_ROBOT(object)->priv->map != NULL)
     {
@@ -191,12 +193,14 @@ static void g_robot_finalize(GObject *object)
   G_OBJECT_CLASS(g_robot_parent_class)->finalize(object);
 }
 
-static void g_robot_init(GRobot *self)
+static void
+g_robot_init(GRobot *self)
 {
   self->priv = g_robot_get_instance_private(self);
 }
 
-static void g_robot_class_init(GRobotClass *klass)
+static void
+g_robot_class_init(GRobotClass *klass)
 {
 	GObjectClass *gobject_class;
 
@@ -267,8 +271,8 @@ static void g_robot_class_init(GRobotClass *klass)
 		       G_TYPE_POINTER  /* param_types */);
 }
 
-GRobot *g_robot_new(glong energy, glong shields, glong units, glong shots,
-		    Map *map)
+GRobot*
+g_robot_new(glong energy, glong shields, glong units, glong shots, Map *map)
 {
 
 	return G_ROBOT(g_object_new(g_robot_get_type(),
@@ -459,7 +463,8 @@ g_robot_stats_update(GRobot *self,
   return TRUE;
 }
 
-gboolean g_robot_turn(GRobot *self, gint num_turns)
+gboolean
+g_robot_turn(GRobot *self, gint num_turns)
 {
   g_return_val_if_fail(G_IS_ROBOT(self), FALSE);
 
@@ -490,7 +495,8 @@ gboolean g_robot_turn(GRobot *self, gint num_turns)
   return(g_robot_turn(self, num_turns - turn));
 }
 
-gboolean g_robot_move(GRobot *robot, gint steps)
+gboolean
+g_robot_move(GRobot *robot, gint steps)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
   g_return_val_if_fail(robot->priv->map != NULL, FALSE);
@@ -552,7 +558,8 @@ gboolean g_robot_move(GRobot *robot, gint steps)
   return(g_robot_move(robot, steps - step_adj));
 }
 
-gboolean g_robot_smell(GRobot *robot, gchar *str)
+gboolean
+g_robot_smell(GRobot *robot, gchar *str)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
   g_return_val_if_fail(robot->priv->map != NULL, FALSE);
@@ -589,7 +596,8 @@ gboolean g_robot_smell(GRobot *robot, gchar *str)
   return retval;
 }
 
-gboolean g_robot_feel(GRobot *robot, gchar *str)
+gboolean
+g_robot_feel(GRobot *robot, gchar *str)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
   g_return_val_if_fail(robot->priv->map != NULL, FALSE);
@@ -627,7 +635,8 @@ gboolean g_robot_feel(GRobot *robot, gchar *str)
   return retval;
 }
 
-gboolean g_robot_look(GRobot *robot, gchar *str)
+gboolean
+g_robot_look(GRobot *robot, gchar *str)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
   g_return_val_if_fail(robot->priv->map != NULL, FALSE);
@@ -663,7 +672,8 @@ gboolean g_robot_look(GRobot *robot, gchar *str)
   return retval;
 }
 
-gboolean g_robot_grab(GRobot *robot)
+gboolean
+g_robot_grab(GRobot *robot)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
   g_return_val_if_fail(robot->priv->map != NULL, FALSE);
@@ -720,7 +730,8 @@ gboolean g_robot_grab(GRobot *robot)
   return retval;
 }
 
-gboolean g_robot_zap(GRobot *robot)
+gboolean
+g_robot_zap(GRobot *robot)
 {
   g_return_val_if_fail(G_IS_ROBOT(robot), FALSE);
   g_return_val_if_fail(robot->priv->map != NULL, FALSE);
@@ -758,14 +769,12 @@ gboolean g_robot_zap(GRobot *robot)
   return retval;
 }
 
-gboolean g_robot_stop(GRobot *robot)
+gboolean
+g_robot_stop(GRobot *robot)
 {
-	/* Must be a SCM function, even though it returns no value */
-	/* Stop the robot immediately */
+  g_signal_emit(robot, g_robot_signals[DEATH], 0);
 
-	g_signal_emit(robot, g_robot_signals[DEATH], 0);
-
-	return TRUE;				/* never gets here */
+  return TRUE;
 }
 
 /** Scans the list of possible things (strings) and returns a cthing
