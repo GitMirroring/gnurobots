@@ -19,10 +19,7 @@
 
 #include "grobot.h"
 #include "configs.h"
-#include <stdio.h>
 #include <glib.h>
-#include <string.h>
-#include <stdlib.h>
 #include <stdarg.h>
 
 enum robot_signals
