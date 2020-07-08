@@ -117,51 +117,48 @@ static GOptionEntry entries[] =
  { NULL }
 };
 
-/************************************************************************
- * void exit_nicely()                                                   *
- *                                                                      *
- * A function that allows the program to exit nicely, after freeing all *
- * memory pointers, etc.                                                *
- ************************************************************************/
+/** Prints a summary of the robot's statistics after the game ends.
+ *
+ * This function is used as a signal handler for robot-death.
+ *
+ * \param[in] robot the robot whose summary is to be printed.
+ */
 void
-exit_nicely(GRobot *robot)
+print_robot_summary(GRobot *robot)
 {
-	glong score, energy, shields, shots, units;
+  g_return_if_fail(G_IS_ROBOT(robot));
 
-	/* Show statistics */
-	g_object_get(G_OBJECT(robot),
-		"shields", &shields,
-		"energy", &energy,
-		"units", &units, "shots", &shots, "score", &score, NULL);
+  glong score, energy, shields, shots, units;
 
-	g_printf(
-		"\n-----------------------STATISTICS-----------------------\n");
-	g_printf("Shields: %ld\n", (shields < 0 ? 0 : shields));
-	g_printf("Energy: %ld\n", (energy < 0 ? 0 : energy));
-	g_printf("Units walked: %ld\n", (units < 0 ? 0 : units));
-	g_printf("Shots: %ld\n", (shots < 0 ? 0 : shots));
-	g_printf("Score: %ld\n", score);
+  /* Show statistics */
+  g_object_get(G_OBJECT(robot),
+	       "shields", &shields,
+	       "energy", &energy,
+	       "units", &units,
+	       "shots", &shots,
+	       "score", &score,
+	       NULL);
 
-	/* Show results, if any */
-	if (shields < 1)
-	{
-		g_printf("** Robot took too much damage, and died.\n");
-	}
+  g_printf("\n-----------------------STATISTICS-----------------------\n");
+  g_printf("Shields: %ld\n", (shields < 0 ? 0 : shields));
+  g_printf("Energy: %ld\n", (energy < 0 ? 0 : energy));
+  g_printf("Units walked: %ld\n", (units < 0 ? 0 : units));
+  g_printf("Shots: %ld\n", (shots < 0 ? 0 : shots));
+  g_printf("Score: %ld\n", score);
 
-	else if (energy < 1)
-	{
-		g_printf("** Robot ran out of energy.\n");
-	}
+  /* Show results, if any */
+  if (shields < 1)
+    {
+      g_printf("** Robot took too much damage, and died.\n");
+    }
 
-	//       	g_thread_exit(0);
-}
+  else if (energy < 1)
+    {
+      g_printf("** Robot ran out of energy.\n");
+    }
 
-void
-death(GRobot *robot)
-{
-	exit_nicely(robot);
-	/* We get a ref increment on a signal */
-	g_object_unref(G_OBJECT(robot));
+  /* We get a ref increment on a signal */
+  g_object_unref(G_OBJECT(robot));
 }
 
 static void
@@ -281,13 +278,14 @@ main(int argc, char **argv)
   g_printf("Loading GTK Interface ... Please wait\n\n");
   ui_gui_init(map, robot);
 
-  g_signal_connect(G_OBJECT(robot), "death", G_CALLBACK(death), NULL);
+  g_signal_connect(G_OBJECT(robot), "death",
+		   G_CALLBACK(print_robot_summary), NULL);
 
   GThread *guile_thread = api_init(argc, argv, robot);
 
   ui_gui_main(robot);
 
-  exit_nicely(robot);
+  print_robot_summary(robot);
   g_thread_unref(guile_thread);
   g_object_unref(map);
   g_object_unref(robot);
