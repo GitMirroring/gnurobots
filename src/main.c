@@ -252,7 +252,7 @@ main(int argc, char **argv)
   if(!g_option_context_parse(context, &argc, &argv, &error))
     {
       g_printerr("Option parsing failed: %s\n", error->message);
-      exit(1);
+      exit(EXIT_FAILURE);
     }
 
   if(version)
