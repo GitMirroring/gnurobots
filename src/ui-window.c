@@ -129,7 +129,7 @@ ui_window_about (GtkAction *action, GtkWidget *window)
   GdkPixbuf *pixbuf, *transparent;
   pixbuf = NULL;
   transparent = NULL;
-  pixbuf = gdk_pixbuf_new_from_xpm_data (robot_xpm);
+  pixbuf = gdk_pixbuf_new_from_xpm_data ((const gchar**)robot_xpm);
   transparent = gdk_pixbuf_add_alpha (pixbuf, TRUE, 0xff, 0xff, 0xff);
 
   gtk_show_about_dialog (GTK_WINDOW (window),
