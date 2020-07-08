@@ -23,42 +23,64 @@
 #include <glib.h>
 #include <glib/gprintf.h>
 
-#include <getopt.h>			/* for GNU getopt_long */
+#include <getopt.h>     /* for GNU getopt_long */
 
-#include "grobot.h"			/* the robot structure, and robot manipulation
-								   routines */
+#include "grobot.h"     /* the robot structure, and robot manipulation routines */
 
-#include "api.h"			/* robot API, as Scheme functions */
+#include "api.h"	/* robot API, as Scheme functions */
 #include "ui-window.h"
 #include "config.h"
 #include "configs.h"
-#include "map.h"			/* Game Map */
+#include "map.h"	/* Game Map */
 
-/************************************************************************
- * gint is_file_readable (const gchar *filename)                        *
- *                                                                      *
- * Checks if a file is a readable file. We will use this function as    *
- * part of a sanity check, before we get anywhere near having to open   *
- * files. This will save on error checking later on, when we may have   *
- * already initialized another environment (Curses, X Windows, ...)     *
- ************************************************************************/
+/** Checks if a file is a readable file. 
+ * 
+ * We will use this function as part of a sanity check, before we get
+ * anywhere near having to open files. This will save on error
+ * checking later on, when we may have already initialized another
+ * environment (Curses, X Windows, ...)
+ *
+ * \param[in] filename string representing the file name to check.
+ *
+ * \returns TRUE if the file can be opened in read mode; FALSE
+ * otherwise.
+ */
 static gboolean
 is_file_readable(const gchar *filename)
 {
-	FILE *stream;
+  FILE *stream;
 
-	stream = fopen(filename, "r");
-	if (stream == NULL)
-	{
-		/* Failed */
-		return (FALSE);
-	}
+  stream = fopen(filename, "r");
+  if (stream == NULL)
+    {
+      /* Failed */
+      return (FALSE);
+    }
 
-	/* Success */
-	fclose(stream);
-	return (TRUE);
+  /* Success */
+  fclose(stream);
+  return (TRUE);
 }
 
+/** Function to check whether a file exists or exists in in a given
+ * path.
+ *
+ * The idea is to change given_file to a form that can be readily used
+ * in an open operation by appending path information.
+ *
+ * This function confirms that the file is readable using is_readable.
+ *
+ * \sa is_readable
+ *
+ * \param[in, out] given_file expects the file name to search for. If
+ *                 the file is found, returns TRUE, if not, it looks
+ *                 for it in path1 and then path2 and updates
+ *                 given_file accordingly if it is found.
+ * \param[in] path path to search for the file or NULL if no
+ *                 search is desired for path.
+ *
+ * \returns TRUE if the file is found; FALSE otherwise.
+ */
 static gboolean
 try_file_path(gchar *given_file, gchar *path)
 {
@@ -85,6 +107,25 @@ try_file_path(gchar *given_file, gchar *path)
     }
 }
 
+/** Function to check whether a file exists or exists in in given
+ * paths.
+ *
+ * The idea is to change given_file to a form that can be readily used
+ * in an open operation by appending path information.
+ *
+ * \sa try_file_path
+ *
+ * \param[in, out] given_file expects the file name to search for. If
+ *                 the file is found, returns TRUE, if not, it looks
+ *                 for it in path1 and then path2 and updates
+ *                 given_file accordingly if it is found.
+ * \param[in] path1 first path to search for the file or NULL if no
+ *                 search is desired for path1.
+ * \param[in] path2 second path to search for the file or NULL if no
+ *                 search is desired for path2.
+ *
+ * \returns TRUE if the file is found; FALSE otherwise.
+ */
 static gboolean
 try_file_paths(gchar *given_file, gchar *path1, gchar *path2)
 {
@@ -98,16 +139,25 @@ try_file_paths(gchar *given_file, gchar *path1, gchar *path2)
     return(FALSE);
 }
 
-/**
- * Argument Parsing
- * 
+/** File-local variable to hold the energy to use to when creating the robot.
+ *
+ * DEFAULT_ENERGY is defined in configs.h.
  */
-
 static gint robot_energy = DEFAULT_ENERGY;
+/** File-local variable to hold the shields to use to when creating the robot.
+ *
+ * DEFAULT_SHIELDS is defined in configs.h.
+ */
 static gint robot_shields = DEFAULT_SHIELDS;
+/** File-local variable to hold the map filename to load into the map.
+ */
 static gchar *map_filename = NULL;
+/** Flag determining whether the user is requesting version information.
+ */
 static gboolean version = FALSE;
 
+/** Program options.
+ */
 static GOptionEntry entries[] =
 {
  { "energy", 'e', 0, G_OPTION_ARG_INT, &robot_energy, "Starting energy for the robot.", "N" },
@@ -161,6 +211,9 @@ print_robot_summary(GRobot *robot)
   g_object_unref(G_OBJECT(robot));
 }
 
+/** Prints version information to stdout and exits.
+ *
+ */
 static void
 version_info(void)
 {
@@ -184,11 +237,11 @@ version_info(void)
   exit(EXIT_SUCCESS);
 }
 
-/************************************************************************
- * int main(int argc, char *argv[])                                  *
- *                                                                      *
- * Entry point                                                          *
- ************************************************************************/
+/** Entry point
+ *
+ * \param[in] argc the number of arguments in argv plus 1.
+ * \param[in] argv the arguments passed to the program (as strings).
+ */
 int
 main(int argc, char **argv)
 {
