@@ -30,7 +30,7 @@
 
 #include "xpm/robot.xpm"
 
-#include <gtk/gtkmain.h>
+#include <gtk/gtk.h>
 
 static GtkWidget *mainwin;
 static GtkWidget *menubar;
