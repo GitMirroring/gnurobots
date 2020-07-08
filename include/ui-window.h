@@ -24,7 +24,19 @@
 
 G_BEGIN_DECLS
 
+/** Initialize and kick-off the GUI process.  Does not return until
+ *  GTK exits.
+ *
+ * \param[in, out] map The map to display in ui-arena.
+ * \param[in, out] robot the robot to track in ui-stats.
+ */
 void          ui_window_main(Map *map, GRobot *robot);
+/** Returns the GOptionGroup to be used in commandline processing.
+ *
+ * The GOptionGroup is found by calling gtk_get_option_group.
+ *
+ * Using this should render calling gtk_init unnecessary.
+ */
 GOptionGroup* ui_window_gtk_option_group();
 
 G_END_DECLS
