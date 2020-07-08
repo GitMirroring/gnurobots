@@ -281,25 +281,18 @@ main(int argc, char **argv)
     }
 
   /* Now the Scheme file */
-  g_print("argc: %d; argv[argc - 1]: %s\n", argc, argv[argc - 1]);
-  gchar *scheme_filename = NULL;
-  if (scheme_filename != NULL)
+  if (argc > 1)
     {
-      if (!try_file_paths(scheme_filename, getenv(SCRIPTS_PATH_ENV), SCRIPTS_PATH))
+      if (!try_file_paths(argv[1], getenv(SCRIPTS_PATH_ENV), SCRIPTS_PATH))
 	{
 	  g_printerr("%s: %s: scheme file does not exist or is not readable\n",
-		     argv[0], scheme_filename);
+		     argv[0], argv[1]);
 	  exit(EXIT_FAILURE);
 	}
       else
 	{
-	  g_printf("%s: Using scheme file: %s\n", argv[0], scheme_filename);
+	  g_printf("%s: Using scheme file: %s\n", argv[0], argv[1]);
 	}
-    }
-  else
-    {
-      /* argv[2] can't be NULL as argv[3] may also be NULL */
-      scheme_filename = "";
     }
 
   g_printf("%s: Initializing map\n", argv[0]);
