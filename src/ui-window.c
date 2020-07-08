@@ -38,14 +38,16 @@ static GtkWidget *statustab;
 static GtkWidget *cmdwin;
 static GtkWidget *arena;
 
-static void on_ui_window_destroy(GtkWidget *widget, gpointer data)
+static void
+on_ui_window_destroy(GtkWidget *widget, gpointer data)
 {
 	gtk_widget_hide(widget);
 	gtk_main_quit();
 }
 
 
-static gchar* ui_window_choose_file(GtkWidget *parent, gchar *title, gint num_shortcuts, gchar **shortcuts)
+static gchar*
+ui_window_choose_file(GtkWidget *parent, gchar *title, gint num_shortcuts, gchar **shortcuts)
 {
   GtkWidget* file_chooser =
     gtk_file_chooser_dialog_new(title,
@@ -71,7 +73,8 @@ static gchar* ui_window_choose_file(GtkWidget *parent, gchar *title, gint num_sh
   return(filename);
 }
 
-static void on_ui_window_map_load_file(GtkWidget *widget, gpointer data)
+static void
+on_ui_window_map_load_file(GtkWidget *widget, gpointer data)
 {
   const gint num_shortcuts = 2;
   gchar **shortcuts = g_malloc(num_shortcuts * sizeof(gchar**));
@@ -95,8 +98,7 @@ static void on_ui_window_map_load_file(GtkWidget *widget, gpointer data)
 }
 
 static void
-ui_window_about (GtkAction *action,
-		 GtkWidget *window)
+ui_window_about (GtkAction *action, GtkWidget *window)
 {
   const gchar *authors[] = {
 			    "Bradley Smith <brad@brad-smith.co.uk>",
@@ -146,7 +148,8 @@ ui_window_about (GtkAction *action,
   g_object_unref (transparent);
 }
 
-static GtkWidget *ui_window_menu()
+static GtkWidget*
+ui_window_menu()
 {
   GtkItemFactoryEntry menu_items[] =
     {
@@ -172,7 +175,8 @@ static GtkWidget *ui_window_menu()
   return(gtk_item_factory_get_widget(item_factory, "<GnurobotsMain>"));
 }
 
-static void ui_window_postinit()
+static void
+ui_window_postinit()
 {
   GtkWidget *vbox;
 
