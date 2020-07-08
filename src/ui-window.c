@@ -221,6 +221,9 @@ ui_window_init(Map *map, GRobot *robot)
 void
 ui_window_main(Map *map, GRobot *robot)
 {
+  g_return_if_fail(G_IS_MAP(map));
+  g_return_if_fail(G_IS_ROBOT(robot));
+
   gdk_threads_init();
   gdk_threads_enter();
   ui_window_init(map, robot);
