@@ -236,6 +236,8 @@ ui_arena_get_loc_tile_index(UIArena *self, gint x, gint y)
 void
 ui_arena_draw(UIArena *self)
 {
+  g_return_if_fail(IS_UI_ARENA(self));
+
   cairo_t *cr = gdk_cairo_create((GTK_WIDGET(self->priv->arena))->window);
   gint col, row;
 
@@ -385,12 +387,10 @@ ui_arena_move_robot_marshal(gpointer data_wrapper[])
   g_free(data_wrapper);
 }
 
-gint on_map_move_count = 0;
-void ui_arena_on_map_move(Map *map, gpointer param, gpointer data)
+static void
+ui_arena_on_map_move(Map *map, gpointer param, gpointer data)
 {
   g_return_if_fail(IS_UI_ARENA(data));
-
-  on_map_move_count++;
 
   gpointer* data_wrapper;
   data_wrapper = g_malloc(sizeof(gpointer) * 2);
@@ -420,8 +420,12 @@ ui_arena_on_map_update(Map *map, gpointer data)
   gdk_threads_add_idle(G_SOURCE_FUNC(ui_arena_map_filename_update), data);
 }
 
-void ui_arena_set_map(UIArena *arena, Map *map)
+void
+ui_arena_set_map(UIArena *arena, Map *map)
 {
+  g_return_if_fail(IS_UI_ARENA(arena));
+  g_return_if_fail(G_IS_MAP(map));
+
   arena->priv->map = map;
   gint num_cols = map_get_max_x(arena->priv->map);
   gint num_rows = map_get_max_y(arena->priv->map);
@@ -438,6 +442,8 @@ void ui_arena_set_map(UIArena *arena, Map *map)
 GtkWidget *
 ui_arena_new(Map *map)
 {
+  g_return_val_if_fail(G_IS_MAP(map), NULL);
+
   UIArena* arena = UI_ARENA(g_object_new(UI_TYPE_ARENA, NULL));
 
   if(NULL != map)
