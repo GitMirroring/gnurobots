@@ -295,13 +295,11 @@ main(int argc, char **argv)
 	}
     }
 
+  /* Create the Map Object */
   g_printf("%s: Initializing map\n", argv[0]);
   Map *map = map_new_blank(DEFAULT_MAP_ROWS, DEFAULT_MAP_COLUMNS);
-  if(NULL == map)
-    {
-      g_printerr("Failure to initialize map\n");
-      exit(EXIT_FAILURE);
-    }
+  g_return_val_if_fail(G_IS_MAP(map), EXIT_FAILURE);
+
   if(NULL != map_filename)
     if(!map_load_filename(map, map_filename))
       {
@@ -309,21 +307,22 @@ main(int argc, char **argv)
 	exit(EXIT_FAILURE);
       }
 
-  g_printf("%s: Initializing robot\n", argv[0]);
   /* Create a robot Object */
+  g_printf("%s: Initializing robot\n", argv[0]);
   GRobot *robot = g_robot_new(robot_energy, robot_shields, 0, 0, map);
+  g_return_val_if_fail(G_IS_ROBOT(robot), EXIT_FAILURE);
 
-  g_assert(robot != NULL);
-
-  /* ensure the robot is placed properly */
+  /* Place the Robot on the Map */
   map_auto_place_robot(map, robot);
 
+  /* Initialize the GUI */
   g_printf("Loading GTK Interface ... Please wait\n\n");
   ui_gui_init(map, robot);
 
   g_signal_connect(G_OBJECT(robot), "death",
 		   G_CALLBACK(print_robot_summary), NULL);
 
+  /* Initialize Guile/Scheme */
   GThread *guile_thread = api_init(argc, argv, robot);
 
   ui_gui_main(robot);
