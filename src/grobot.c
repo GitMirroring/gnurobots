@@ -34,13 +34,13 @@ enum robot_signals
 
 enum robot_stats
 {
-	ARG_0,
-	ARG_SCORE,
-	ARG_ENERGY,
-	ARG_SHIELDS,
-	ARG_UNITS,
-	ARG_SHOTS,
-	ARG_MAP
+ ARG_0,
+ ARG_SCORE,
+ ARG_ENERGY,
+ ARG_SHIELDS,
+ ARG_UNITS,
+ ARG_SHOTS,
+ ARG_MAP
 };
 
 enum robot_actions
@@ -87,89 +87,88 @@ static void
 g_robot_set_property(GObject *object, guint prop_id, const GValue *value,
 	GParamSpec *pspec)
 {
-	GRobot *robot;
-	GObject *obj;
+  GRobot *robot;
+  GObject *obj;
 
-	/* it's not null if we got it, but it might not be ours */
-	g_return_if_fail(G_IS_ROBOT(object));
+  /* it's not null if we got it, but it might not be ours */
+  g_return_if_fail(G_IS_ROBOT(object));
 
-	robot = G_ROBOT(object);
+  robot = G_ROBOT(object);
 
-	switch (prop_id)
+  switch (prop_id)
+    {
+    case ARG_SCORE:
+      robot->priv->stats.score = g_value_get_long(value);
+      break;
+    case ARG_ENERGY:
+      robot->priv->stats.energy = g_value_get_long(value);
+      break;
+    case ARG_SHIELDS:
+      robot->priv->stats.shields = g_value_get_long(value);
+      break;
+    case ARG_SHOTS:
+      robot->priv->stats.shots = g_value_get_long(value);
+      break;
+    case ARG_UNITS:
+      robot->priv->stats.units = g_value_get_long(value);
+      break;
+    case ARG_MAP:
+      if (robot->priv->map != NULL)
 	{
-	case ARG_SCORE:
-		robot->priv->stats.score = g_value_get_long(value);
-		break;
-	case ARG_ENERGY:
-		robot->priv->stats.energy = g_value_get_long(value);
-		break;
-	case ARG_SHIELDS:
-		robot->priv->stats.shields = g_value_get_long(value);
-		break;
-	case ARG_SHOTS:
-		robot->priv->stats.shots = g_value_get_long(value);
-		break;
-	case ARG_UNITS:
-		robot->priv->stats.units = g_value_get_long(value);
-		break;
-	case ARG_MAP:
-		if (robot->priv->map != NULL)
-		{
-			g_object_unref(robot->priv->map);
-		}
-
-		obj = g_value_get_object(value);
-		if (obj != NULL)
-		{
-		  robot->priv->map = (Map *) g_object_ref(obj);
-		}
-
-		else
-		{
-			robot->priv->map = NULL;
-		}
-		break;
-	default:
-		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
-		break;
+	  g_object_unref(robot->priv->map);
 	}
+
+      obj = g_value_get_object(value);
+      if (obj != NULL)
+	{
+	  robot->priv->map = MAP(g_object_ref(obj));
+	}
+      else
+	{
+	  robot->priv->map = NULL;
+	}
+      break;
+    default:
+      G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+      break;
+    }
 }
 
 static void
 g_robot_get_property(GObject *object, guint prop_id, GValue *value,
 	GParamSpec *pspec)
 {
-	GRobot *robot;
+  GRobot *robot;
 
-	/* it's not null if we got it, but it might not be ours */
-	g_return_if_fail(G_IS_ROBOT(object));
+  /* it's not null if we got it, but it might not be ours */
+  g_return_if_fail(G_IS_ROBOT(object));
 
-	robot = G_ROBOT(object);
+  robot = G_ROBOT(object);
 
-	switch (prop_id)
-	{
-	case ARG_SCORE:
-		g_value_set_long(value, robot->priv->stats.score);
-		break;
-	case ARG_ENERGY:
-		g_value_set_long(value, robot->priv->stats.energy);
-		break;
-	case ARG_SHIELDS:
-		g_value_set_long(value, robot->priv->stats.shields);
-		break;
-	case ARG_SHOTS:
-		g_value_set_long(value, robot->priv->stats.shots);
-		break;
-	case ARG_UNITS:
-		g_value_set_long(value, robot->priv->stats.units);
-		break;
-	case ARG_MAP:
-		g_value_set_object(value, g_object_ref(G_OBJECT(robot->priv->map)));
-		break;
-	default:
-		G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
-		break;
-	}
+  switch (prop_id)
+    {
+    case ARG_SCORE:
+      g_value_set_long(value, robot->priv->stats.score);
+      break;
+    case ARG_ENERGY:
+      g_value_set_long(value, robot->priv->stats.energy);
+      break;
+    case ARG_SHIELDS:
+      g_value_set_long(value, robot->priv->stats.shields);
+      break;
+    case ARG_SHOTS:
+      g_value_set_long(value, robot->priv->stats.shots);
+      break;
+    case ARG_UNITS:
+      g_value_set_long(value, robot->priv->stats.units);
+      break;
+    case ARG_MAP:
+      g_value_set_object(value, g_object_ref(G_OBJECT(robot->priv->map)));
+      break;
+    default:
+      G_OBJECT_WARN_INVALID_PROPERTY_ID(object, prop_id, pspec);
+      break;
+    }
 }
 
 static void
@@ -202,85 +201,91 @@ g_robot_init(GRobot *self)
 static void
 g_robot_class_init(GRobotClass *klass)
 {
-	GObjectClass *gobject_class;
+  GObjectClass *gobject_class;
 
-	gobject_class = (GObjectClass *) klass;
+  gobject_class = (GObjectClass *) klass;
 
-	gobject_class->dispose = g_robot_dispose;
-	gobject_class->finalize = g_robot_finalize;
-	gobject_class->set_property = g_robot_set_property;
-	gobject_class->get_property = g_robot_get_property;
+  gobject_class->dispose = g_robot_dispose;
+  gobject_class->finalize = g_robot_finalize;
+  gobject_class->set_property = g_robot_set_property;
+  gobject_class->get_property = g_robot_get_property;
 
-	g_object_class_install_property(G_OBJECT_CLASS(klass), ARG_SCORE,
-		g_param_spec_long("score",
-			"Score",
-			"current Score of the Robot",
-			G_MINLONG, G_MAXLONG, 0,
-			G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
+  g_object_class_install_property
+    (G_OBJECT_CLASS(klass), ARG_SCORE,
+     g_param_spec_long("score",
+		       "Score",
+		       "current Score of the Robot",
+		       G_MINLONG, G_MAXLONG, 0,
+		       G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 
-	g_object_class_install_property(G_OBJECT_CLASS(klass), ARG_ENERGY,
-		g_param_spec_long("energy",
-			"Energy",
-			"current Energy-level of the Robot",
-			G_MINLONG, G_MAXLONG, 0,
-			G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
+  g_object_class_install_property
+    (G_OBJECT_CLASS(klass), ARG_ENERGY,
+     g_param_spec_long("energy",
+		       "Energy",
+		       "current Energy-level of the Robot",
+		       G_MINLONG, G_MAXLONG, 0,
+		       G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 
-	g_object_class_install_property(G_OBJECT_CLASS(klass), ARG_SHIELDS,
-		g_param_spec_long("shields",
-			"Shields",
-			"current Shield-level of the Robot",
-			G_MINLONG, G_MAXLONG, 0,
-			G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
+  g_object_class_install_property
+    (G_OBJECT_CLASS(klass), ARG_SHIELDS,
+     g_param_spec_long("shields",
+		       "Shields",
+		       "current Shield-level of the Robot",
+		       G_MINLONG, G_MAXLONG, 0,
+		       G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 
-	g_object_class_install_property(G_OBJECT_CLASS(klass), ARG_UNITS,
-		g_param_spec_long("units",
-			"Units",
-			"Units walked by the Robot so far",
-			G_MINLONG, G_MAXLONG, 0,
-			G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
+  g_object_class_install_property
+    (G_OBJECT_CLASS(klass), ARG_UNITS,
+     g_param_spec_long("units",
+		       "Units",
+		       "Units walked by the Robot so far",
+		       G_MINLONG, G_MAXLONG, 0,
+		       G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 
-	g_object_class_install_property(G_OBJECT_CLASS(klass), ARG_SHOTS,
-		g_param_spec_long("shots",
-			"Shots",
-			"Number of Shots fired by the Robot",
-			G_MINLONG, G_MAXLONG, 0,
-			G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
+  g_object_class_install_property
+    (G_OBJECT_CLASS(klass), ARG_SHOTS,
+     g_param_spec_long("shots",
+		       "Shots",
+		       "Number of Shots fired by the Robot",
+		       G_MINLONG, G_MAXLONG, 0,
+		       G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 
-	g_object_class_install_property(G_OBJECT_CLASS(klass), ARG_MAP,
-		g_param_spec_object("map",
-			"Map",
-			"Reference to the Game Map object",
-			G_TYPE_OBJECT, G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
+  g_object_class_install_property
+    (G_OBJECT_CLASS(klass), ARG_MAP,
+     g_param_spec_object("map",
+			 "Map",
+			 "Reference to the Game Map object",
+			 G_TYPE_OBJECT, G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 
-	g_robot_signals[DEATH] =
-		g_signal_new("death",
-		G_TYPE_FROM_CLASS(klass),
-		G_SIGNAL_RUN_LAST,
-		G_STRUCT_OFFSET(GRobotClass, death),
-		NULL, NULL, g_cclosure_marshal_VOID__VOID, G_TYPE_NONE, 0, NULL);
-	g_robot_signals[STATS_UPDATE] =
-	  g_signal_new("robot-stats-update",
-		       G_TYPE_ROBOT,
-		       G_SIGNAL_ACTION,
-		       0,
-		       NULL /* accumulator */,
-		       NULL /* accumulator data */,
-		       NULL /* C marshaller */,
-		       G_TYPE_NONE /* return_type */,
-		       1    /* n_params */,
-		       G_TYPE_POINTER  /* param_types */);
+  g_robot_signals[DEATH] =
+    g_signal_new("death",
+		 G_TYPE_FROM_CLASS(klass),
+		 G_SIGNAL_RUN_LAST,
+		 G_STRUCT_OFFSET(GRobotClass, death),
+		 NULL, NULL, g_cclosure_marshal_VOID__VOID, G_TYPE_NONE, 0, NULL);
+  g_robot_signals[STATS_UPDATE] =
+    g_signal_new("robot-stats-update",
+		 G_TYPE_ROBOT,
+		 G_SIGNAL_ACTION,
+		 0,
+		 NULL /* accumulator */,
+		 NULL /* accumulator data */,
+		 NULL /* C marshaller */,
+		 G_TYPE_NONE /* return_type */,
+		 1    /* n_params */,
+		 G_TYPE_POINTER  /* param_types */);
 }
 
 GRobot*
 g_robot_new(glong energy, glong shields, glong units, glong shots, Map *map)
 {
-
-	return G_ROBOT(g_object_new(g_robot_get_type(),
-			"score", 0,
-			"energy", energy,
-			"shields", shields,
-			"units", units,
-			"shots", shots, "map", map, NULL));
+  return G_ROBOT(g_object_new(g_robot_get_type(),
+			      "score", 0,
+			      "energy", energy,
+			      "shields", shields,
+			      "units", units,
+			      "shots", shots,
+			      "map", map, NULL));
 }
 
 gboolean
