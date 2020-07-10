@@ -365,16 +365,16 @@ api_define_procedures (void)
  * Pass the Scheme program as argv[1]. The program name is still
  * argv[0].
  *
- * \param[in] closure not normally set.
+ * Attempts to load the scheme file if argc > 1 (using argv[1]).
+ *
+ * \param[in] closure not normally set (acceptable to pass NULL).
  * \param[in] argc The number of arguments Guile can processin in argv.
- * \param[in] argv The arguments as strings.
+ * \param[in] argv The commandline arguments as strings.
  */
 static void
 api_main_prog(void *closure, gint argc, gchar *argv[])
 {
   api_define_procedures();
-
-  g_print("argc: %d\n", argc);
 
   if(argc > 1)
     api_load_robot_program(argv[1]);
