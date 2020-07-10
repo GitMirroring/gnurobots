@@ -267,10 +267,35 @@ catch_handler(void *data, SCM tag, SCM throw_args)
   return SCM_BOOL_F;
 }
 
-/** Run Guile startup processes and imports.
+/** Helper function to load a file (robot_program) into Guile.
+ * 
+ * \param[in] robot_program a file name to load into Guile.
  */
 static void
-api_repl_init(void)
+api_load_robot_program(const gchar *robot_program)
+{
+  g_return_if_fail(robot_program != NULL);
+
+  if (strlen(robot_program) != 0)
+    {
+      /* execute a Scheme file */
+      g_print("Robot program: %s\n", robot_program);
+      scm_internal_catch(SCM_BOOL_T,
+			 (scm_t_catch_body) scm_c_primitive_load,
+			 (gpointer) robot_program,
+			 catch_handler, NULL);
+    }
+}
+
+/** Run Guile startup processes and imports.
+ * 
+ * When this function exits, the thread will call exit() for the
+ * program (terminating it).
+ *
+ * \param[in] robot_program a file name to load into Guile.
+ */
+static void
+api_repl_init(const gchar *robot_program)
 {
   scm_internal_catch(SCM_BOOL_T,
 		     (scm_t_catch_body) scm_c_eval_string,
@@ -288,28 +313,13 @@ api_repl_init(void)
 		     (scm_t_catch_body) scm_c_use_module,
 		     "system repl repl",
 		     catch_handler, NULL);
+  api_load_robot_program(robot_program);
+
+  g_print("Entering interactive mode (REPL)...\n");
   scm_internal_catch(SCM_BOOL_T,
 		     (scm_t_catch_body) scm_c_eval_string,
 		     "(start-repl)",
 		     catch_handler, NULL);
-}
-
-/** Helper function to load a file (robot_program) into Guile.
- * 
- * \param[in] robot_program a linke to a file to load into Guile.
- */
-static void
-api_load_robot_program(gchar *robot_program)
-{
-  g_return_if_fail(robot_program != NULL);
-
-  if (strlen(robot_program) != 0)
-    {
-      /* execute a Scheme file */
-      g_printf("Robot program: %s\n", robot_program);
-      // TODO: this causes a crash---why?
-      //      scm_c_primitive_load(robot_program);
-    }
 }
 
 /** Define some new builtins (hooks) so that they are available in
@@ -376,11 +386,11 @@ api_main_prog(void *closure, gint argc, gchar *argv[])
 {
   api_define_procedures();
 
+  gchar *robot_program = NULL;
   if(argc > 1)
-    api_load_robot_program(argv[1]);
+    robot_program = argv[1];
 
-  g_printf("Entering interactive mode (REPL)...\n");
-  api_repl_init();
+  api_repl_init(robot_program);
 }
 
 /** Structure to hold argc and argv to be passed to api_callback_scm.
