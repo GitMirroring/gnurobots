@@ -20,7 +20,6 @@
 #include <stdlib.h>             /* for free */
 
 #include <glib.h>
-#include <glib/gprintf.h>
 #include <libguile.h>           /* GNU Guile high */
 
 #include "config.h"
@@ -258,10 +257,10 @@ catch_handler(void *data, SCM tag, SCM throw_args)
   user_interface_update_status (ui, message, -1, -1, -1);
 */
   if (message) {
-    g_printf("Invalid Instruction: %s\n", message);
+    g_print("Invalid Instruction: %s\n", message);
     free (message);
   } else {
-    g_printf("Couldn't get error message\n");
+    g_print("Couldn't get error message\n");
   }
 
   return SCM_BOOL_F;
@@ -416,19 +415,9 @@ typedef struct _ProgramArguments ProgramArguments;
 static gpointer
 api_callback_scm(ProgramArguments *args)
 {
-	/* Start Guile environment.  Does not exit */
-	g_printf("%s\n", PKGINFO);
-	g_printf("%s\n", COPYRIGHT);
-	g_printf("GNU Robots comes with ABSOLUTELY NO WARRANTY\n");
-	g_printf
-		("This is free software, and you are welcome to redistribute it\n");
-	g_printf
-		("under certain conditions; see the file `COPYING' for details.\n");
-	g_printf("Loading Guile ... Please wait\n\n");
+  scm_boot_guile(args->argc, args->argv, api_main_prog, NULL);
 
-	scm_boot_guile(args->argc, args->argv, api_main_prog, NULL);
-
-	return NULL; /* never gets here, but keeps compiler happy */
+  return NULL; /* never gets here, but keeps compiler happy */
 }
 
 void
