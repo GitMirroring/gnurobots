@@ -819,7 +819,7 @@ message_box (char *title, char *text)
 {
   GtkWidget *label, *window, *button, *box;
 
-  window = gtk_window_new (GTK_WINDOW_DIALOG);	/* make window */
+  window = gtk_window_new (GDK_WINDOW_DIALOG);	/* make window */
 
   gtk_window_set_title (GTK_WINDOW (window), title);
 
