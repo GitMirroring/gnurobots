@@ -305,6 +305,10 @@ api_repl_init(const gchar *robot_program)
 		     "ice-9 readline",
 		     catch_handler, NULL);
   scm_internal_catch(SCM_BOOL_T,
+		     (scm_t_catch_body) scm_c_use_module,
+		     "gnurobots robot",
+		     catch_handler, NULL);
+  scm_internal_catch(SCM_BOOL_T,
 		     (scm_t_catch_body) scm_c_eval_string,
 		     "(activate-readline)",
 		     catch_handler, NULL);
@@ -323,9 +327,11 @@ api_repl_init(const gchar *robot_program)
 
 /** Define some new builtins (hooks) so that they are available in
  * Scheme.
+ *
+ * \param[in] data Not used.
  */
 static void
-api_define_procedures (void)
+api_define_procedures (gpointer data)
 {
 
   /* Guile has this function set to expect that function-pointers are
@@ -337,36 +343,57 @@ api_define_procedures (void)
   typedef SCM (*c99_fakeout_guile)(const char *, int, int, int, SCM(*)());
   c99_fakeout_guile define_gsubr = (c99_fakeout_guile) scm_c_define_gsubr;
   define_gsubr ("robot-turn", 1, 0, 0, api_robot_turn);
+  scm_c_export("robot-turn");
   define_gsubr ("robot-move", 1, 0, 0, api_robot_move);
+  scm_c_export("robot-move");
   define_gsubr ("robot-smell", 1, 0, 0, api_robot_smell);
+  scm_c_export("robot-smell");
   define_gsubr ("robot-feel", 1, 0, 0, api_robot_feel);
+  scm_c_export("robot-feel");
   define_gsubr ("robot-look", 1, 0, 0, api_robot_look);
+  scm_c_export("robot-look");
   define_gsubr ("robot-grab", 0, 0, 0, api_robot_grab);
+  scm_c_export("robot-grab");
   define_gsubr ("robot-zap", 0, 0, 0, api_robot_zap);
+  scm_c_export("robot-zap");
 
   define_gsubr ("robot-get-shields", 0, 0, 0, api_robot_get_shields);
+  scm_c_export("robot-get-shields");
   define_gsubr ("robot-get-energy", 0, 0, 0, api_robot_get_energy);
+  scm_c_export("robot-get-energy");
   define_gsubr ("robot-get-score", 0, 0, 0, api_robot_get_score);
+  scm_c_export("robot-get-score");
   define_gsubr ("robot-is-alive?", 0, 0, 0, api_robot_is_alive);
+  scm_c_export("robot-is-alive?");
   define_gsubr ("robot-set-move-delay!", 1, 0, 0, api_set_move_delay_x);
+  scm_c_export("robot-set-move-delay!");
 
   define_gsubr ("robot-get-move-energy-cost", 0, 0, 0,
 		api_robot_get_move_energy_cost);
+  scm_c_export("robot-get-move-energy-cost");
   define_gsubr ("robot-get-turn-energy-cost", 0, 0, 0,
 		api_robot_get_turn_energy_cost);
+  scm_c_export("robot-get-turn-energy-cost");
   define_gsubr ("robot-get-feel-energy-cost", 0, 0, 0,
 		api_robot_get_feel_energy_cost);
+  scm_c_export("robot-get-feel-energy-cost");
   define_gsubr ("robot-get-smell-energy-cost", 0, 0, 0,
 		api_robot_get_smell_energy_cost);
+  scm_c_export("robot-get-smell-energy-cost");
   define_gsubr ("robot-get-look-energy-cost", 0, 0, 0,
 		api_robot_get_look_energy_cost);
+  scm_c_export("robot-get-look-energy-cost");
   define_gsubr ("robot-get-grab-energy-cost", 0, 0, 0,
 		api_robot_get_grab_energy_cost);
+  scm_c_export("robot-get-grab-energy-cost");
   define_gsubr ("robot-get-zap-energy-cost", 0, 0, 0,
 		api_robot_get_zap_energy_cost);
+  scm_c_export("robot-get-zap-energy-cost");
 
   define_gsubr ("stop", 0, 0, 0, api_robot_stop);
+  scm_c_export("stop");
   define_gsubr ("quit", 0, 0, 0, api_robot_stop);
+  scm_c_export("quit");
 }
 
 /** The main program code that is executed after Guile starts up. 
@@ -383,7 +410,7 @@ api_define_procedures (void)
 static void
 api_main_prog(void *closure, gint argc, gchar *argv[])
 {
-  api_define_procedures();
+  scm_c_define_module("gnurobots robot", api_define_procedures, NULL);
 
   gchar *robot_program = NULL;
   if(argc > 1)
