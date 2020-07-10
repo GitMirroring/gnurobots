@@ -17,7 +17,6 @@
  * along with GNU Robots.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <stdio.h>
 #include <stdlib.h>             /* for abs, free */
 #include <signal.h>
 
@@ -234,37 +233,39 @@ api_robot_get_zap_energy_cost(void)
  * \param[in] data
  * \param[in] tag
  * \param[in] throw_args
+ *
+ * \returns SCM_BOOL_F
  */
 static SCM
 catch_handler(void *data, SCM tag, SCM throw_args)
 {
-
   gchar *message = NULL;
 
   if (scm_ilength (throw_args) > 1
       && SCM_NFALSEP (scm_string_p (SCM_CADR (throw_args))))
-  {
-		message = scm_to_locale_string (scm_simple_format (SCM_BOOL_F,
-		                                                   SCM_CADR (throw_args),
-		                                                   SCM_CADDR (throw_args)));
-  }
+    {
+      message = scm_to_locale_string
+	(scm_simple_format (SCM_BOOL_F,
+			    SCM_CADR (throw_args),
+			    SCM_CADDR (throw_args)));
+    }
 
   else if (SCM_NFALSEP (scm_symbol_p (tag)))
-  {
-		message = scm_to_locale_string (scm_symbol_to_string (tag));
-  }
+    {
+      message = scm_to_locale_string (scm_symbol_to_string (tag));
+    }
 
 /*
   user_interface_update_status (ui, message, -1, -1, -1);
 */
-	if (message) {
-		g_printf("Invalid Instruction: %s\n", message);
-		free (message);
-	} else {
-		g_printf("Couldn't get error message\n");
-	}
+  if (message) {
+    g_printf("Invalid Instruction: %s\n", message);
+    free (message);
+  } else {
+    g_printf("Couldn't get error message\n");
+  }
 
-	return SCM_BOOL_F;
+  return SCM_BOOL_F;
 }
 
 /** Run Guile startup processes and imports.
