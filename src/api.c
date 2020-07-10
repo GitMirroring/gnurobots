@@ -17,8 +17,7 @@
  * along with GNU Robots.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <stdlib.h>             /* for abs, free */
-#include <signal.h>
+#include <stdlib.h>             /* for free */
 
 #include <glib.h>
 #include <glib/gprintf.h>
