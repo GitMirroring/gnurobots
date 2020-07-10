@@ -27,17 +27,22 @@
 
 #include "config.h"
 #include "configs.h"
-#include "api.h"                /* GNU Robots API */
-/* #include "main.h"               /\* for exit_nicely *\/ */
 #include "grobot.h"
+#include "api.h"                /* GNU Robots API */
 
+/** Robot object to be used in all the calls to the grobot.h
+ * functions.
+ */
 static GRobot *robot;
 
+/** If TRUE robot action functions will delay for USLEEP_TIME (mainly
+ * done to give time for animations to complete).
+ */
 static gboolean api_move_delay = TRUE;
 
 /* Functions */
 
-SCM
+static SCM
 api_set_move_delay_x (SCM s_b)
 {
   api_move_delay = scm_is_true(s_b);
@@ -45,7 +50,7 @@ api_set_move_delay_x (SCM s_b)
   return(SCM_BOOL(scm_is_true(s_b)));
 }
 
-SCM
+static SCM
 api_robot_turn (SCM s_n)
 {
   gboolean retval = g_robot_turn (robot, scm_to_int (s_n));
@@ -56,7 +61,7 @@ api_robot_turn (SCM s_n)
   return SCM_BOOL (retval);
 }
 
-SCM
+static SCM
 api_robot_move (SCM s_n)
 {
   gboolean retval = g_robot_move (robot, scm_to_int (s_n));
@@ -67,7 +72,7 @@ api_robot_move (SCM s_n)
   return SCM_BOOL (retval);
 }
 
-SCM
+static SCM
 api_robot_smell (SCM s_th)
 {
   gboolean ret;
@@ -85,7 +90,7 @@ api_robot_smell (SCM s_th)
   return SCM_BOOL (ret);
 }
 
-SCM
+static SCM
 api_robot_feel (SCM s_th)
 {
   gboolean ret;
@@ -103,7 +108,7 @@ api_robot_feel (SCM s_th)
   return SCM_BOOL (ret);
 }
 
-SCM
+static SCM
 api_robot_look (SCM s_th)
 {
   gboolean ret;
@@ -121,7 +126,7 @@ api_robot_look (SCM s_th)
   return SCM_BOOL (ret);
 }
 
-SCM
+static SCM
 api_robot_grab (void)
 {
   gboolean retval = g_robot_grab (robot);
@@ -132,7 +137,7 @@ api_robot_grab (void)
   return SCM_BOOL (retval);
 }
 
-SCM
+static SCM
 api_robot_zap (void)
 {
   gboolean retval = g_robot_zap (robot);
@@ -143,13 +148,13 @@ api_robot_zap (void)
   return SCM_BOOL (retval);
 }
 
-SCM
+static SCM
 api_robot_stop (void)
 {
   return SCM_BOOL (g_robot_stop (robot));
 }
 
-SCM
+static SCM
 api_robot_get_shields (void)
 {
   glong shields;
@@ -160,7 +165,7 @@ api_robot_get_shields (void)
   return (scm_from_long (shields));
 }
 
-SCM
+static SCM
 api_robot_get_energy (void)
 {
   glong energy;
@@ -171,7 +176,7 @@ api_robot_get_energy (void)
   return (scm_from_long (energy));
 }
 
-SCM
+static SCM
 api_robot_get_score (void)
 {
   glong score;
@@ -182,54 +187,56 @@ api_robot_get_score (void)
   return (scm_from_long (score));
 }
 
-SCM
+static SCM
 api_robot_is_alive (void)
 {
   return SCM_BOOL (g_robot_is_alive (robot));
 }
 
-SCM
+static SCM
 api_robot_get_move_energy_cost(void)
 {
   return scm_from_long (g_robot_get_move_energy_cost());
 }
-SCM
+static SCM
 api_robot_get_turn_energy_cost(void)
 {
   return scm_from_long (g_robot_get_turn_energy_cost());
 }
-SCM
+static SCM
 api_robot_get_feel_energy_cost(void)
 {
   return scm_from_long (g_robot_get_feel_energy_cost());
 }
-SCM
+static SCM
 api_robot_get_smell_energy_cost(void)
 {
   return scm_from_long (g_robot_get_smell_energy_cost());
 }
-SCM
+static SCM
 api_robot_get_look_energy_cost(void)
 {
   return scm_from_long (g_robot_get_look_energy_cost());
 }
-SCM
+static SCM
 api_robot_get_grab_energy_cost(void)
 {
   return scm_from_long (g_robot_get_grab_energy_cost());
 }
-SCM
+static SCM
 api_robot_get_zap_energy_cost(void)
 {
   return scm_from_long (g_robot_get_zap_energy_cost());
 }
 
-/************************************************************************
- * SCM catch_handler (void *data, SCM tag, SCM throw_args);             *
- *                                                                      *
- * Responsible for handling errors                                      *
- ************************************************************************/
-static SCM catch_handler(void *data, SCM tag, SCM throw_args)
+/** Responsible for handling errors.
+ *
+ * \param[in] data
+ * \param[in] tag
+ * \param[in] throw_args
+ */
+static SCM
+catch_handler(void *data, SCM tag, SCM throw_args)
 {
 
   gchar *message = NULL;
@@ -260,6 +267,8 @@ static SCM catch_handler(void *data, SCM tag, SCM throw_args)
 	return SCM_BOOL_F;
 }
 
+/** Run Guile startup processes and imports.
+ */
 static void
 api_repl_init(void)
 {
@@ -285,6 +294,10 @@ api_repl_init(void)
 		     catch_handler, NULL);
 }
 
+/** Helper function to load a file (robot_program) into Guile.
+ * 
+ * \param[in] robot_program a linke to a file to load into Guile.
+ */
 static void
 api_load_robot_program(gchar *robot_program)
 {
@@ -299,11 +312,12 @@ api_load_robot_program(gchar *robot_program)
     }
 }
 
+/** Define some new builtins (hooks) so that they are available in
+ * Scheme.
+ */
 static void
 api_define_procedures (void)
 {
-  /* define some new builtins (hooks) so that they are available in
-     Scheme. */
 
   /* Guile has this function set to expect that function-pointers are
      passed as (void *), which generates warnings because it's actually
@@ -346,14 +360,15 @@ api_define_procedures (void)
   define_gsubr ("quit", 0, 0, 0, api_robot_stop);
 }
 
-/************************************************************************
- * void main_prog(void *closure, gint argc, gchar *argv[])              *
- *                                                                      *
- * The main program code that is executed after Guile starts up. Pass   *
- * the Scheme program as argv[1] and the map file as argv[2]. The       *
- * program name is still argv[0].                                       *
- ************************************************************************/
-
+/** The main program code that is executed after Guile starts up. 
+ *
+ * Pass the Scheme program as argv[1]. The program name is still
+ * argv[0].
+ *
+ * \param[in] closure not normally set.
+ * \param[in] argc The number of arguments Guile can processin in argv.
+ * \param[in] argv The arguments as strings.
+ */
 static void
 api_main_prog(void *closure, gint argc, gchar *argv[])
 {
@@ -368,14 +383,26 @@ api_main_prog(void *closure, gint argc, gchar *argv[])
   api_repl_init();
 }
 
+/** Structure to hold argc and argv to be passed to api_callback_scm.
+ */
 struct _ProgramArguments
 {
-  gint    argc;
-  gchar **argv;
+  gint    argc; /*!< Number of arguments being passed in argv. */
+  gchar **argv; /*!< Arguments being passed as strings. */
 };
 
+/** Typedef to hold argc and argv to be passed to api_callback_scm.
+ */
 typedef struct _ProgramArguments ProgramArguments;
 
+/** Function to serve as the mainline in the Guile thread.
+ *
+ * \param[in] ProgramArguments struct to hold the values argc and argv
+ *            for processing.
+ *
+ * \returns NULL.  Note: does not normally return at all as the end of
+ *                 the Guile thread calls exit on the process.
+ */
 static gpointer
 api_callback_scm(ProgramArguments *args)
 {

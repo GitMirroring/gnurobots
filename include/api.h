@@ -20,7 +20,27 @@
 #ifndef _API_H
 #define _API_H
 
-void            api_interrupt                   (void);
-GThread*        api_init                        (gint argc, gchar **argv, gpointer in_robot);
+/** Send an interrupt to Guile causing it to stop processing and drop
+ *  to the debugger (if it's in an REPL call anyway).
+ *
+ * This is accomplished by generating the SIGUSR1 signal.
+ */
+void            api_interrupt   (void);
+
+/** Initialize the Guile environment in a newly created thread.
+ *
+ * Note: pass unprocessed program arguments (argc and argv) so that
+ * Guile can appropriately set its (command-line) data.
+ *  
+ * When Guile exits, it will call exit() on the program (terminating
+ * it).
+ *
+ * \param[in] argc The number of arguments Guile can processin in argv.
+ * \param[in] argv The arguments as strings.
+ * \param[in, out] in_robot the robot the API functions are meant to control.
+ *
+ * \returns a pointer to the GThread created.
+ */
+GThread*        api_init        (gint argc, gchar **argv, gpointer in_robot);
 
 #endif /* _API_H */
