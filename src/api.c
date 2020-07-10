@@ -263,7 +263,10 @@ static SCM catch_handler(void *data, SCM tag, SCM throw_args)
 static void
 api_repl_init(void)
 {
-  scm_c_eval_string("(sigaction SIGUSR1 (lambda (flags) (error \"User Interrupt\")))");
+  scm_internal_catch(SCM_BOOL_T,
+		     (scm_t_catch_body) scm_c_eval_string,
+		     "(sigaction SIGUSR1 (lambda (flags) (error \"User Interrupt\")))",
+		     catch_handler, NULL);
   scm_internal_catch(SCM_BOOL_T,
 		     (scm_t_catch_body) scm_c_use_module,
 		     "ice-9 readline",
