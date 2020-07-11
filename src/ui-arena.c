@@ -408,6 +408,8 @@ ui_arena_map_filename_update(UIArena *self)
   gtk_label_set_text(self->priv->filelabel,
 		     NULL != mapfile ? mapfile : "No map loaded.");
 
+  gtk_widget_queue_draw(GTK_WIDGET(self->priv->filelabel));
+
   g_free(mapfile);
 }
 
