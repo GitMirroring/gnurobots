@@ -132,10 +132,13 @@ gboolean map_init_map(Map *self);
  * \param[in, out] self the map to update
  * \param[in] filename the path and name of the file to load.  It is
  *            safe to free this after the function completes.
+ * \param[out] error a GError object representing details about errors
+ *             encountered. error is set to NULL if the function is
+ *             successful.
  *
  * \returns TRUE if successful; FALSE otherwise.
  */
-gboolean map_load_filename(Map *self, const gchar *filename);
+gboolean map_load_filename(Map *self, const gchar *filename, GError **error);
 
 /** @} */
 

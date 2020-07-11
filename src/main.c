@@ -301,11 +301,17 @@ main(int argc, char **argv)
   g_return_val_if_fail(G_IS_MAP(map), EXIT_FAILURE);
 
   if(NULL != map_filename)
-    if(!map_load_filename(map, map_filename))
-      {
-	g_printerr("%s failed to load map file: %s", argv[0], map_filename);
-	exit(EXIT_FAILURE);
-      }
+    {
+      GError *error = NULL;
+      map_load_filename(map, map_filename, &error);
+      if(NULL != error)
+	{
+	  g_printerr("%s failed to load map file: %s\nERR: %s\n",
+		     argv[0], map_filename, error->message);
+	  g_clear_error(&error);
+	  exit(EXIT_FAILURE);
+	}
+    }
 
   /* Create a robot Object */
   g_printf("%s: Initializing robot\n", argv[0]);

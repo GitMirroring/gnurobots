@@ -87,11 +87,25 @@ on_ui_window_map_load_file(GtkWidget *widget, gpointer data)
 
   if(NULL != map_filename)
     {
-      g_print("Loading map: %s\n", map_filename);
       Map *map = ui_arena_get_map(UI_ARENA(arena));
       GRobot *robot = ui_status_get_robot(UI_STATUS(statustab));
-      map_load_filename(map, map_filename);
-      if(NULL != robot) {
+      GError *error = NULL;
+      map_load_filename(map, map_filename, &error);
+      if(NULL != error)
+	{
+	  GtkWidget *dialog =
+	    gtk_message_dialog_new (GTK_WINDOW(widget),
+				    GTK_DIALOG_DESTROY_WITH_PARENT,
+				    GTK_MESSAGE_ERROR,
+				    GTK_BUTTONS_CLOSE,
+				    "Error loading file '%s': %s",
+				    map_filename, error->message);
+	  gtk_dialog_run (GTK_DIALOG (dialog));
+	  gtk_widget_destroy (dialog);
+	  //	  g_error("Unable to load map: %s", error->message);
+	  g_error_free(error);
+	}
+      else if(NULL != robot) {
 	map_auto_place_robot(map, robot);
       }
     }

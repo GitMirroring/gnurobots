@@ -17,8 +17,7 @@
  * along with GNU Robots.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <stdio.h>
-
+#include <gio/gio.h>
 #include <glib.h>
 
 #include "configs.h"
@@ -213,6 +212,11 @@ map_init_map(Map *self)
 
   g_slist_free_full(self->priv->robot_starting_locs, g_free);
   self->priv->robot_starting_locs = NULL;
+  if(NULL != self->priv->map_filename)
+    {
+      g_free(self->priv->map_filename);
+      self->priv->map_filename = NULL;
+    }
 
   gint max_x = map_get_max_x(self);
   gint max_y = map_get_max_y(self);
@@ -231,7 +235,7 @@ map_init_map(Map *self)
       g_free (self->priv->_map);
     }
 
-  /* Allocate the according to the new size */
+  /* Allocate the map structure according to the new size */
   self->priv->_map = g_malloc0 (max_x * sizeof (MapLoc **));
 
   for (guint x = 0; x < max_x; x++)
@@ -528,7 +532,7 @@ map_get_loc_thing_char(Map *self, gint x, gint y)
 
 /* fload_map - loads a map file into memory. */
 static void
-map_load_stream (Map *self, FILE *stream)
+map_load_stream (Map *self, GFileInputStream *stream, GError **error)
 {
   g_return_if_fail(G_IS_MAP (self));
 
@@ -539,10 +543,18 @@ map_load_stream (Map *self, FILE *stream)
 
   self->priv->mass_update = TRUE;
   /* Read the map file */
-  gint ch;
-  while ((ch = fgetc (stream)) != EOF)
+  gssize bytesread;
+  gchar buffer[1] = "\0";
+  GError *inner_error = NULL;
+  while ((bytesread = g_input_stream_read (G_INPUT_STREAM(stream), buffer, 1, NULL, &inner_error)) > 0)
   {
-    if(ch == '\n')
+    if(NULL != inner_error)
+      {
+	g_error("map_load_stream: Failure to read from GFileInputStream.");
+	g_propagate_error(error, inner_error);
+	break;
+      }
+    else if(buffer[0] == '\n')
       {
 	++row;
 	col = 0;
@@ -553,7 +565,7 @@ map_load_stream (Map *self, FILE *stream)
       }
     else
       {
-	switch(ch)
+	switch(buffer[0])
 	  {
 	  case SPACE:
 	    map_set_loc(self, col, row, FALSE);
@@ -567,7 +579,7 @@ map_load_stream (Map *self, FILE *stream)
 	  case PRIZE:
 	  case FOOD:
 	    map_set_loc(self, col, row, FALSE);
-	    map_place_thing(self, col, row, ch, NORTH, NULL);
+	    map_place_thing(self, col, row, buffer[0], NORTH, NULL);
 	    break;
 	  case ROBOT:
 	    map_set_loc(self, col, row, FALSE);
@@ -579,7 +591,7 @@ map_load_stream (Map *self, FILE *stream)
 	      g_slist_append(self->priv->robot_starting_locs, coords);
 	    break;
 	  default:
-	    g_error("map_load_stream: Unknown character in file: %d", ch);
+	    g_error("map_load_stream: Unknown character in file: %d", buffer[0]);
 	    map_set_loc(self, col, row, FALSE);
 	    map_remove_thing(self, col, row);
 	  }
@@ -589,8 +601,6 @@ map_load_stream (Map *self, FILE *stream)
       break;
   }             /* while fgetc */
   self->priv->mass_update = FALSE;
-
-  g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
 }
 
 gint
@@ -628,7 +638,7 @@ map_new_blank (gint num_rows, gint num_cols)
 }
 
 gboolean
-map_load_filename (Map *self, const gchar *map_file)
+map_load_filename (Map *self, const gchar *map_file, GError **error)
 {
   g_return_val_if_fail(G_IS_MAP (self), FALSE);
 
@@ -637,25 +647,39 @@ map_load_filename (Map *self, const gchar *map_file)
     return(FALSE);
   }
 
-  FILE *stream;
-
   map_init_map(self);
 
-  stream = fopen (map_file, "r");
+  GFile *file = g_file_new_for_path(map_file);
 
-  if (stream != NULL)
+  gboolean retval = FALSE;
+  GError *inner_error = NULL;
+  GFileInputStream *stream = g_file_read(file, NULL, &inner_error);
+  if (NULL == inner_error)
   {
-    map_load_stream(self, stream);
-    fclose (stream);
+    map_load_stream(self, stream, &inner_error);
+    g_input_stream_close (G_INPUT_STREAM(stream), NULL, NULL);
+    g_object_unref(stream);
 
-    self->priv->map_filename = g_strdup(map_file);
-    return(TRUE);
+    if(NULL == inner_error)
+      {
+	self->priv->map_filename = g_strdup(map_file);
+	retval = TRUE;
+      }
+    else
+      {
+	g_propagate_error(error, inner_error);
+	retval = FALSE;
+      }
   }
   else /* else, no file to open */
   {
-    g_warning ("Could not open map file: %s\n", map_file);
-    return(FALSE);
+    g_propagate_error(error, inner_error);
+    retval = FALSE;
   }
+  g_object_unref(file);
+
+  g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
+  return retval;
 }
 
 gchar*
