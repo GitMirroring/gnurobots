@@ -18,8 +18,7 @@
  * along with GNU Robots.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <stdio.h>
-
+#include <gio/gio.h>
 #include <glib.h>
 #include <glib/gprintf.h>
 
@@ -30,44 +29,14 @@
 #include "map.h"	/* Game Map */
 #include "ui-window.h"
 
-/** Checks if a file is a readable file. 
- * 
- * We will use this function as part of a sanity check, before we get
- * anywhere near having to open files. This will save on error
- * checking later on, when we may have already initialized another
- * environment (Curses, X Windows, ...)
- *
- * \param[in] filename string representing the file name to check.
- *
- * \returns TRUE if the file can be opened in read mode; FALSE
- * otherwise.
- */
-static gboolean
-is_file_readable(const gchar *filename)
-{
-  FILE *stream;
-
-  stream = fopen(filename, "r");
-  if (stream == NULL)
-    {
-      /* Failed */
-      return (FALSE);
-    }
-
-  /* Success */
-  fclose(stream);
-  return (TRUE);
-}
-
 /** Function to check whether a file exists or exists in in a given
  * path.
  *
  * The idea is to change given_file to a form that can be readily used
  * in an open operation by appending path information.
  *
- * This function confirms that the file is readable using is_readable.
- *
- * \sa is_readable
+ * This function does not check file type or file readability; only
+ * existence.
  *
  * \param[in, out] given_file expects the file name to search for. If
  *                 the file is found, returns TRUE, if not, it looks
@@ -81,25 +50,27 @@ is_file_readable(const gchar *filename)
 static gboolean
 try_file_path(gchar *given_file, gchar *path)
 {
-
   if (NULL == path)
     {
-      return(is_file_readable(given_file));
+      GFile *file = g_file_new_for_path(given_file);
+      gboolean retval = g_file_query_exists(file, NULL);
+      g_object_unref(file);
+      return retval;
     }
   else
     {
-      gchar check_path[MAX_PATH];
-      g_strlcpy(check_path, path, MAX_PATH);
-      g_strlcat(check_path, "/", MAX_PATH);
-      g_strlcat(check_path, given_file, MAX_PATH);
+      gchar *check_path = g_build_filename(path, given_file, NULL);
+
       if (try_file_path(check_path, NULL))
 	{
 	  g_strlcpy(given_file, check_path, MAX_PATH);
-	  return(TRUE);
+	  g_free(check_path);
+	  return TRUE;
 	}
       else
 	{
-	return(FALSE);
+	  g_free(check_path);
+	  return FALSE;
 	}
     }
 }
