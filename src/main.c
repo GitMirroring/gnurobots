@@ -235,20 +235,20 @@ main(int argc, char **argv)
       map_filename = g_malloc(MAX_PATH);
       g_strlcpy(map_filename, DEFAULT_MAP, MAX_PATH);
       g_printerr("%s: map file not specified, trying default: %s\n",
-		 argv[0], map_filename);
+		 g_get_prgname(), map_filename);
     }
 
   /* Check that files exist */
   if (!try_file_paths(map_filename, getenv(MAPS_PATH_ENV), MAPS_PATH))
     {
       g_printerr("%s: %s: game map file does not exist or is not readable\n",
-		 argv[0], map_filename);
+		 g_get_prgname(), map_filename);
       g_free(map_filename);
       map_filename = NULL;
     }
   else
     {
-      g_printf("%s: Using map file: %s\n", argv[0], map_filename);
+      g_printf("%s: Using map file: %s\n", g_get_prgname(), map_filename);
     }
 
   /* Now the Scheme file */
@@ -257,17 +257,17 @@ main(int argc, char **argv)
       if (!try_file_paths(argv[1], getenv(SCRIPTS_PATH_ENV), SCRIPTS_PATH))
 	{
 	  g_printerr("%s: %s: scheme file does not exist or is not readable\n",
-		     argv[0], argv[1]);
+		     g_get_prgname(), argv[1]);
 	  exit(EXIT_FAILURE);
 	}
       else
 	{
-	  g_printf("%s: Using scheme file: %s\n", argv[0], argv[1]);
+	  g_printf("%s: Using scheme file: %s\n", g_get_prgname(), argv[1]);
 	}
     }
 
   /* Create the Map Object */
-  g_printf("%s: Initializing map\n", argv[0]);
+  g_printf("%s: Initializing map\n", g_get_prgname());
   Map *map = map_new_blank(DEFAULT_MAP_ROWS, DEFAULT_MAP_COLUMNS);
   g_return_val_if_fail(G_IS_MAP(map), EXIT_FAILURE);
 
@@ -278,14 +278,14 @@ main(int argc, char **argv)
       if(NULL != error)
 	{
 	  g_printerr("%s failed to load map file: %s\nERR: %s\n",
-		     argv[0], map_filename, error->message);
+		     g_get_prgname(), map_filename, error->message);
 	  g_clear_error(&error);
 	  exit(EXIT_FAILURE);
 	}
     }
 
   /* Create a robot Object */
-  g_printf("%s: Initializing robot\n", argv[0]);
+  g_printf("%s: Initializing robot\n", g_get_prgname());
   GRobot *robot = g_robot_new(robot_energy, robot_shields, 0, 0, map);
   g_return_val_if_fail(G_IS_ROBOT(robot), EXIT_FAILURE);
 
