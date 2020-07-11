@@ -23,6 +23,7 @@ own.
 * Invoking gnurobots:: Running gnurobots
 * Getting Started:: Programming your first commands
 * Robot Actions:: API Commands to Control the Robot.
+* Challenge Maps:: Maps to challenge your robot on.
 * Function and Variable Indices:: Functions to control the Robot.
 * Concept Index:: Concept index.
 @end menu
@@ -502,6 +503,48 @@ An obstacle.  You can't zap these, so you better go around them.
 Trying to grab a wall does nothing to you, but bumping up against one
 will inflict damage to your shields.
 @end defvr
+
+@node Challenge Maps
+@chapter Challenge Maps
+@cindex maps, challenge
+@cindex challenge maps
+
+Several challenge maps are available to test your robots on. Load up
+the map, start your robot and see how well it does.
+
+For information on loading maps, see @xref{Getting Started}.
+
+@table @file
+@item challenge_tiny.map
+Difficulty: easy
+
+A tiny map giving the robot a chance to encouter a baddie, some food
+and a prize.  Extra credit for robots that realize they have explored
+the whole area and stop.
+
+@item challenge_backtrack.map
+Difficulty: medium
+
+In this map most robots will explore one side before the other and
+will have to realize and backtrack.
+
+@item challenge_blocked.map
+Difficulty: medium
+
+This map has a prize being blocked by some baddies.  The robot will
+have to zap a baddie to get behind it.  The best robots will identify
+that it can explore the whole area with only zapping one of the
+baddies.
+
+@item challenge_baddies.map
+Difficulty: hard
+
+There are enough baddies on this map to break the robot.  The best
+robots will identify the baddie once and will not touch or drive into
+it again.  Energy and shield efficiency are very important on this
+map.
+
+@end table
 
 @node Function and Variable Indices
 @unnumbered Function and Variable Indices
