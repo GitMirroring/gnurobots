@@ -19,6 +19,7 @@ schemedir = $(pkgdatadir)/scheme
 
 scheme_DATA =\
  beep.scm\
+ bot-wander.scm\
  greedy.scm\
  mapper.scm\
  simple.scm\
@@ -27,6 +28,7 @@ scheme_DATA =\
 
 EXTRA_DIST =\
  beep.scm\
+ bot-wander.scm\
  greedy.scm\
  mapper.scm\
  simple.scm\

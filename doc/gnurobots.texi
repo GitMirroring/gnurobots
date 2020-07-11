@@ -24,6 +24,7 @@ own.
 * Getting Started:: Programming your first commands
 * Robot Actions:: API Commands to Control the Robot.
 * Challenge Maps:: Maps to challenge your robot on.
+* Sample Robots:: Robots others have written for you to use as inspiration.
 * Function and Variable Indices:: Functions to control the Robot.
 * Concept Index:: Concept index.
 @end menu
@@ -543,6 +544,66 @@ There are enough baddies on this map to break the robot.  The best
 robots will identify the baddie once and will not touch or drive into
 it again.  Energy and shield efficiency are very important on this
 map.
+
+@end table
+
+@node Sample Robots
+@chapter Sample Robots
+@cindex sample robots
+@cindex robots, sample
+@cindex scheme
+
+There are a number of robots included in GNU Robots that can help you
+get started.
+
+The best robot to look at just to get started is @file{simple.scm}.
+
+When you want to get really sophisticated in your robot's
+capabilities, take a look at @file{greedy.scm}.  When you're ready to
+get fancy, have a look at @file{mapper.scm} and @file{bot-wander.scm}.
+
+@ref{Getting Started} for information on how to load a scheme file.
+
+@table @file
+
+@item simple.scm
+An excellent robot to start with.  This robot is meant to be used with
+@file{simple.map}.  It has been hand-written to collect the prizes on
+the outside of that map (i.e. this robot is built already knowing
+about the layout of the map).  It's a great one to start with for the
+basics of moving and grabbing.
+
+@item greedy.scm
+This robot wanders around looking for prizes and food and collects
+them.  This is an excellent robot to look at when you're starting to
+think about how to move and collect items independently.
+
+@item mapper.scm
+This robot uses well thought out logic to explore the map and collect
+prizes.
+
+This is a good map to look at for inspiration on getting really fancy.
+
+@item bot-wander.scm
+This robot can do well on all the challenge maps.  It explores
+independently, zaps baddies if it has to (but not if it has better
+options) and will thoroughly explore any map until it either has
+explored everythig or it runs out of energy.
+
+When it completes, this robot prints out a representation of the map
+according to its own exploration.
+
+This is a good map to look at for inspiration on getting really fancy.
+
+@item beep.scm
+Very simple robot that beeps when it finds a prize next to it.
+
+@item stop.scm
+Not much to see here.  A robot that was used to test the quit and stop
+commands.
+
+@item zap.scm
+This robot turns in place and zaps whatever it finds.
 
 @end table
 
