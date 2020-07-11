@@ -316,7 +316,9 @@ api_repl_init(const gchar *robot_program)
 		     (scm_t_catch_body) scm_c_use_module,
 		     "system repl repl",
 		     catch_handler, NULL);
-  api_load_robot_program(robot_program);
+
+  if (NULL != robot_program)
+    api_load_robot_program(robot_program);
 
   g_print("Entering interactive mode (REPL)...\n");
   scm_internal_catch(SCM_BOOL_T,
