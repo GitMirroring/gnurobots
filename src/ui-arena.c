@@ -239,6 +239,7 @@ ui_arena_draw(UIArena *self)
   g_return_if_fail(IS_UI_ARENA(self));
 
   cairo_t *cr = gdk_cairo_create((GTK_WIDGET(self->priv->arena))->window);
+  cairo_push_group(cr);
   gint col, row;
 
   gint num_cols = map_get_max_x(self->priv->map);
@@ -261,6 +262,9 @@ ui_arena_draw(UIArena *self)
 	}
     }
 
+  cairo_pop_group_to_source(cr);
+  cairo_paint(cr);
+
   gtk_widget_queue_draw(GTK_WIDGET(self->priv->arena));
 
   cairo_destroy(cr);
@@ -274,6 +278,15 @@ ui_arena_animate(GAsyncQueue *animation_queue)
     return FALSE;
   cairo_t *cr = gdk_cairo_create
     ((GTK_WIDGET(UI_ARENA(animation->arena)->priv->arena))->window);
+  cairo_push_group(cr);
+  cairo_rectangle
+    (cr,
+     (animation->from_x < animation->to_x ? animation->from_x : animation->to_x),
+     (animation->from_y < animation->to_y ? animation->from_y : animation->to_y),
+     abs(animation->from_x - animation->to_x) + TILE_SIZE,
+     abs(animation->from_y - animation->to_y) + TILE_SIZE);
+  cairo_clip(cr);
+
   ui_arena_draw_tile
     (cr,
      tile_buf[TILE_SPACE],
@@ -285,10 +298,13 @@ ui_arena_animate(GAsyncQueue *animation_queue)
      animation->from_x + animation->x_delta * (animation->max_iteration - animation->iteration + 1) * animation->movement,
      animation->from_y + animation->y_delta * (animation->max_iteration - animation->iteration + 1) * animation->movement);
 
+  cairo_pop_group_to_source(cr);
+  cairo_paint(cr);
+
   gtk_widget_queue_draw_area
     (GTK_WIDGET(UI_ARENA(animation->arena)->priv->arena),
-     (animation->from_x < animation->to_x ? animation->from_x : animation->to_x) * TILE_SIZE,
-     (animation->from_y < animation->to_y ? animation->from_y : animation->to_y) * TILE_SIZE,
+     (animation->from_x < animation->to_x ? animation->from_x : animation->to_x),
+     (animation->from_y < animation->to_y ? animation->from_y : animation->to_y),
      abs(animation->from_x - animation->to_x) + TILE_SIZE,
      abs(animation->from_y - animation->to_y) + TILE_SIZE);
   gdk_window_process_all_updates();
@@ -318,9 +334,9 @@ ui_arena_move_robot(UIArena *self, gint from_x, gint from_y,
 {
   UIArenaAnimate *animation = g_malloc(sizeof(UIArenaAnimate));
   animation->arena = self;
-  animation->movement = TILE_SIZE / 16;
-  animation->max_iteration = 16;
-  animation->iteration = 16;
+  animation->movement = TILE_SIZE / 8;
+  animation->max_iteration = 8;
+  animation->iteration = 8;
   animation->tile = TILE_ROBOT;
   animation->x_delta = 0;
   animation->y_delta = 0;
@@ -363,7 +379,7 @@ ui_arena_move_robot(UIArena *self, gint from_x, gint from_y,
   if(0 == g_async_queue_length(self->priv->animation_queue))
     {
       g_async_queue_push(self->priv->animation_queue, animation);
-      gdk_threads_add_timeout(USLEEP_TIME/10000, G_SOURCE_FUNC(ui_arena_animate), self->priv->animation_queue);
+      gdk_threads_add_timeout(SLEEP_TIME/8, G_SOURCE_FUNC(ui_arena_animate), self->priv->animation_queue);
       
     }
   else
