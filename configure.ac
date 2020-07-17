@@ -17,7 +17,7 @@
 ## along with GNU Robots.  If not, see <http://www.gnu.org/licenses/>.
 
 dnl Process this file with autoconf to produce a configure script.
-AC_INIT([GNU Robots], [1.2.0], [gnurobots@gnu.org], [gnurobots])
+AC_INIT([GNU Robots], [1.3.0], [gnurobots@gnu.org], [gnurobots])
 AC_PREREQ([2.59])
 AM_CONFIG_HEADER([config.h])
 AC_CONFIG_SRCDIR([include/api.h])
@@ -30,8 +30,9 @@ GUILE_FLAGS
 
 PKG_CHECK_MODULES(GLIB2, glib-2.0 >= 2.38)
 PKG_CHECK_MODULES(GTHREAD2, gthread-2.0 >= 2.4)
-PKG_CHECK_MODULES(GTK2, gtk+-2.0 >= 2.4)
-PKG_CHECK_MODULES(VTE, vte)
+
+AM_PATH_GTK_3_0
+PKG_CHECK_MODULES(VTE, [vte-2.91])
 
 schemedir="\$(pkgdatadir)/scheme"
 AC_SUBST(schemedir)

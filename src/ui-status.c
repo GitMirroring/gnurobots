@@ -39,6 +39,9 @@ enum status_headings
  LAST_HEADING
 };
 
+static const gchar *status_heading[LAST_HEADING] =				\
+  {"Turn", "Action", "Energy", "Shields", "Shots", "Score"};
+
 struct _UIStatusPrivate
 {
   GRobot   *robot;
@@ -49,10 +52,7 @@ struct _UIStatusPrivate
   gulong    connected_signals[LAST_CONN_SIGNAL];
 };
 
-static const gchar *status_heading[] =				\
-  {"Turn", "Action", "Energy", "Shields", "Shots", "Score"};
-
-G_DEFINE_TYPE(UIStatus, ui_status, GTK_TYPE_TABLE)
+G_DEFINE_TYPE(UIStatus, ui_status, GTK_TYPE_GRID)
 
 GtkWidget *ui_status_new()
 {
@@ -72,12 +72,12 @@ ui_status_init(UIStatus *self)
   self->priv->last_status = g_strdup("");
   self->priv->status_count = 0;
 
-  gtk_table_resize(GTK_TABLE(self), 2, 6);
+  gtk_grid_set_column_homogeneous(GTK_GRID(self), TRUE);
 
   for(gint i = 0; i < 6; i++)
     {
       GtkWidget *lab = gtk_label_new(status_heading[i]);
-      gtk_table_attach_defaults(GTK_TABLE(self), GTK_WIDGET(lab), i, i + 1, 0, 1);
+      gtk_grid_attach(GTK_GRID(self), GTK_WIDGET(lab), i, 0, 1, 1);
       gtk_widget_show(lab);
     }
 }
@@ -224,7 +224,7 @@ ui_status_set_robot(UIStatus *self, GRobot *robot)
 	{
 	  GtkLabel *lab = GTK_LABEL(gtk_label_new(value));
 	  gtk_label_set_use_markup(lab, TRUE);
-	  gtk_table_attach_defaults(GTK_TABLE(self), GTK_WIDGET(lab), i, i + 1, 1, 2);
+	  gtk_grid_attach(GTK_GRID(self), GTK_WIDGET(lab), i, 1, 1, 1);
 	  gtk_widget_show(GTK_WIDGET(lab));
 	  self->priv->status_labels[i] = lab; /* Hang on the labels so that status
 				     update can use them. */

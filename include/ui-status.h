@@ -54,7 +54,7 @@ typedef struct _UIStatusPrivate UIStatusPrivate;
  */
 struct _UIStatus
 {
-  GtkTable widget;       /*!< the UIStatus's parent instance. */
+  GtkGrid widget;       /*!< the UIStatus's parent instance. */
   UIStatusPrivate* priv; /*!< Private data for UIStatus. */
 };
 
@@ -62,7 +62,7 @@ struct _UIStatus
  */
 struct _UIStatusClass
 {
-  GtkTableClass parent_class; /*!< Pointer to the parent class instance. */
+  GtkGridClass parent_class; /*!< Pointer to the parent class instance. */
 };
 
 /** Constructor to create a new UIStatus object.

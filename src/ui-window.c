@@ -32,11 +32,163 @@
 
 #include <gtk/gtk.h>
 
-static GtkWidget *mainwin;
-static GtkWidget *menubar;
-static GtkWidget *statustab;
-static GtkWidget *cmdwin;
-static GtkWidget *arena;
+struct _UIWindowPrivate {
+  GtkWidget *menubar;
+  GtkWidget *statustab;
+  GtkWidget *cmdwin;
+  GtkWidget *arena;
+
+  Map *map;
+  GRobot *robot;
+};
+
+enum ui_window_properties
+  {
+   UI_WINDOW_PROP_0,
+   UI_WINDOW_PROP_MAP,
+   UI_WINDOW_PROP_ROBOT,
+   UI_WINDOW_PROP_LAST
+  };
+
+G_DEFINE_TYPE_WITH_PRIVATE (UIWindow, ui_window, GTK_TYPE_APPLICATION_WINDOW)
+
+static void
+ui_window_dispose (GObject *self)
+{
+  g_action_map_remove_action(G_ACTION_MAP(self), "map-open");
+  g_action_map_remove_action(G_ACTION_MAP(self), "scheme-interrupt");
+
+  /* These should all get disposed when the window disposes, but we'll
+     clear the priv object anyway */
+
+  UI_WINDOW(self)->priv->menubar = NULL;
+  UI_WINDOW(self)->priv->statustab = NULL;
+  UI_WINDOW(self)->priv->cmdwin = NULL;
+  UI_WINDOW(self)->priv->arena = NULL;
+
+  G_OBJECT_CLASS (ui_window_parent_class)->dispose (self);
+}
+
+static void
+ui_window_finalize (GObject *self)
+{
+  GValue *value = NULL;
+
+  g_value_init_from_instance(value, G_OBJECT(NULL));
+  g_object_set_property(self, "map", value);
+  g_object_set_property(self, "robot", value);
+
+  G_OBJECT_CLASS (ui_window_parent_class)->finalize (self);
+}
+
+static void
+ui_window_set_property(GObject *self, guint prop_id, const GValue *value,
+		       GParamSpec *pspec)
+{
+  /* it's not null if we got it, but it might not be ours */
+  g_return_if_fail(UI_WINDOW_IS_UI_WINDOW(self));
+
+  UIWindow *win = UI_WINDOW(self);
+  GObject *obj;
+
+  switch (prop_id)
+    {
+    case UI_WINDOW_PROP_MAP:
+      obj = g_value_get_object(value);
+      if(NULL != obj)
+	  g_assert(G_IS_MAP(obj));
+      if(NULL != win->priv->map)
+	g_object_unref(win->priv->map);
+      win->priv->map = g_object_ref(MAP(obj));
+      ui_arena_set_map(UI_ARENA(win->priv->arena), win->priv->map);
+      break;
+    case UI_WINDOW_PROP_ROBOT:
+      obj = g_value_get_object(value);
+      if(NULL != obj)
+	g_assert(G_IS_ROBOT(obj));
+      if(NULL != win->priv->robot)
+	g_object_unref(win->priv->robot);
+      win->priv->robot = g_object_ref(G_ROBOT(obj));
+      ui_status_set_robot(UI_STATUS(win->priv->statustab), win->priv->robot);
+      break;
+    default:
+      G_OBJECT_WARN_INVALID_PROPERTY_ID(self, prop_id, pspec);
+      break;
+    }
+}
+
+static void
+ui_window_get_property(GObject *self, guint prop_id, GValue *value,
+		       GParamSpec *pspec)
+{
+  /* it's not null if we got it, but it might not be ours */
+  g_return_if_fail(UI_WINDOW_IS_UI_WINDOW(self));
+
+  UIWindow *win = UI_WINDOW(self);
+
+  switch (prop_id)
+    {
+    case UI_WINDOW_PROP_MAP:
+      g_value_set_object(value, g_object_ref(G_OBJECT(win->priv->map)));
+      break;
+    case UI_WINDOW_PROP_ROBOT:
+      g_value_set_object(value, g_object_ref(G_OBJECT(win->priv->robot)));
+      break;
+    default:
+      G_OBJECT_WARN_INVALID_PROPERTY_ID(self, prop_id, pspec);
+      break;
+    }
+}
+
+static void
+ui_window_class_init (UIWindowClass *klass)
+{
+  GObjectClass *object_class = G_OBJECT_CLASS (klass);
+
+  object_class->dispose = ui_window_dispose;
+  object_class->finalize = ui_window_finalize;
+  object_class->set_property = ui_window_set_property;
+  object_class->get_property = ui_window_get_property;
+
+  g_object_class_install_property
+    (G_OBJECT_CLASS(klass), UI_WINDOW_PROP_MAP,
+     g_param_spec_object("map",
+			 "GNU Robots Map",
+			 "Map to use for the robot's exploration.",
+			 G_TYPE_OBJECT,
+			 G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
+  g_object_class_install_property
+    (G_OBJECT_CLASS(klass), UI_WINDOW_PROP_ROBOT,
+     g_param_spec_object("robot",
+			 "GNU Robots Robot",
+			 "Robot that will explore the map.",
+			 G_TYPE_OBJECT,
+			 G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
+  /*    GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
+	widget_class->window_state_event = gedit_window_window_state_event;
+	widget_class->configure_event = gedit_window_configure_event;
+	widget_class->key_press_event = gedit_window_key_press_event; */
+}
+
+static void
+scheme_interrupt_activated (GSimpleAction  *action,
+			    GVariant       *parameter,
+			    gpointer        user_data)
+{
+  api_interrupt();
+}
+
+static void
+quit_activated (GSimpleAction  *action,
+		GVariant       *parameter,
+		gpointer        user_data)
+{
+  GtkApplication *app;
+
+  app = GTK_APPLICATION (user_data);
+
+  g_application_quit(G_APPLICATION(app));
+}
 
 static void
 on_ui_window_destroy(GtkWidget *widget, gpointer data)
@@ -53,8 +205,8 @@ ui_window_choose_file(GtkWidget *parent, gchar *title, gint num_shortcuts, gchar
     gtk_file_chooser_dialog_new(title,
 				GTK_WINDOW(parent),
 				GTK_FILE_CHOOSER_ACTION_OPEN,
-				GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
-				GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT,
+				"Cancel", GTK_RESPONSE_CANCEL,
+				"Open", GTK_RESPONSE_ACCEPT,
 				NULL);
 
   for(gint i = 0; i < num_shortcuts; i++)
@@ -74,27 +226,30 @@ ui_window_choose_file(GtkWidget *parent, gchar *title, gint num_shortcuts, gchar
 }
 
 static void
-on_ui_window_map_load_file(GtkWidget *widget, gpointer data)
+map_open_activated (GSimpleAction  *action,
+		    GVariant       *parameter,
+		    gpointer        user_data)
 {
+  UIWindow *win = UI_WINDOW(user_data);
   const gint num_shortcuts = 2;
   gchar **shortcuts = g_malloc(num_shortcuts * sizeof(gchar**));
   shortcuts[0] = getenv(MAPS_PATH_ENV);
   shortcuts[1] = MAPS_PATH;
 
-  gchar *map_filename = ui_window_choose_file(widget, "Load Map File", num_shortcuts, shortcuts);
+  gchar *map_filename = ui_window_choose_file(GTK_WIDGET(win), "Load Map File", num_shortcuts, shortcuts);
 
   g_free(shortcuts);
 
   if(NULL != map_filename)
     {
-      Map *map = ui_arena_get_map(UI_ARENA(arena));
-      GRobot *robot = ui_status_get_robot(UI_STATUS(statustab));
+      Map *map = win->priv->map;
+      GRobot *robot = win->priv->robot;
       GError *error = NULL;
       map_load_filename(map, map_filename, &error);
       if(NULL != error)
 	{
 	  GtkWidget *dialog =
-	    gtk_message_dialog_new (GTK_WINDOW(widget),
+	    gtk_message_dialog_new (GTK_WINDOW(win),
 				    GTK_DIALOG_DESTROY_WITH_PARENT,
 				    GTK_MESSAGE_ERROR,
 				    GTK_BUTTONS_CLOSE,
@@ -112,7 +267,9 @@ on_ui_window_map_load_file(GtkWidget *widget, gpointer data)
 }
 
 static void
-ui_window_about (GtkAction *action, GtkWidget *window)
+about_activated (GSimpleAction  *action,
+		 GVariant       *parameter,
+		 gpointer        user_data)
 {
   const gchar *authors[] = {
 			    "Bradley Smith <brad@brad-smith.co.uk>",
@@ -146,7 +303,7 @@ ui_window_about (GtkAction *action, GtkWidget *window)
   pixbuf = gdk_pixbuf_new_from_xpm_data ((const gchar**)robot_xpm);
   transparent = gdk_pixbuf_add_alpha (pixbuf, TRUE, 0xff, 0xff, 0xff);
 
-  gtk_show_about_dialog (GTK_WINDOW (window),
+  gtk_show_about_dialog (NULL,
 			 "program-name", PACKAGE_NAME,
 			 "version", PACKAGE_VERSION,
 			 "copyright", COPYRIGHT,
@@ -163,87 +320,136 @@ ui_window_about (GtkAction *action, GtkWidget *window)
 }
 
 static GtkWidget*
-ui_window_menu()
+ui_window_menu(UIWindow *self)
 {
-  GtkItemFactoryEntry menu_items[] =
-    {
-     {"/_File", NULL, NULL, 0, "<Branch>"},
-     {"/_File/_Open Map File", "<control>O", on_ui_window_map_load_file, 0, "<StockItem>", GTK_STOCK_OPEN},
-     /* {"/_File/Open _Scheme File", "<control>S", print_hello, 0, "<StockItem>", GTK_STOCK_OPEN}, */
-     {"/_File/_Quit", "<control>Q", on_ui_window_destroy, 0, "<StockItem>", GTK_STOCK_QUIT},
-     {"/_Scheme/_Interrupt", "<control>C", api_interrupt, 0, NULL, NULL},
-     {"/_Help", NULL, NULL, 0, "<Branch>"},
-     {"/_Help/_About", NULL, ui_window_about, 0, "<StockItem>", GTK_STOCK_ABOUT},
-    };
-  gint nmenu_items = sizeof(menu_items) / sizeof(menu_items[0]);
+  GActionEntry actions[] =
+    {{"map-open", map_open_activated, NULL, NULL, NULL},
+     {"scheme-interrupt", scheme_interrupt_activated, NULL, NULL, NULL}};
 
-  GtkItemFactory *item_factory;
-  GtkAccelGroup *accel_group = gtk_accel_group_new();
+  g_action_map_add_action_entries (G_ACTION_MAP (self),
+  				   actions,
+  				   G_N_ELEMENTS (actions),
+  				   self);
 
-  item_factory = gtk_item_factory_new(GTK_TYPE_MENU_BAR, "<GnurobotsMain>", accel_group);
+  GMenu *gmenu = g_menu_new();
 
-  gtk_item_factory_create_items(item_factory, nmenu_items, menu_items, NULL);
+  g_menu_append(gmenu, "_Open Map", "win.map-open");
+  g_menu_append(gmenu, "_Interrupt Scheme", "win.scheme-interrupt");
 
-  gtk_window_add_accel_group(GTK_WINDOW(mainwin), accel_group);
+  GtkWidget *mbar = gtk_header_bar_new();
+  gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(mbar), TRUE);
+  gtk_header_bar_set_title(GTK_HEADER_BAR(mbar), PACKAGE_NAME);
 
-  return(gtk_item_factory_get_widget(item_factory, "<GnurobotsMain>"));
+  GtkMenuButton *hamburger = GTK_MENU_BUTTON(gtk_menu_button_new());
+  gtk_menu_button_set_menu_model(hamburger, G_MENU_MODEL(gmenu));
+  gtk_menu_button_set_direction(hamburger, GTK_ARROW_NONE);
+
+  gtk_header_bar_pack_end(GTK_HEADER_BAR(mbar), GTK_WIDGET(hamburger));
+
+  gtk_widget_show_all(mbar);
+  return mbar;
 }
 
 static void
-ui_window_postinit()
+ui_window_init(UIWindow *self)
 {
-  GtkWidget *vbox;
+  self->priv = ui_window_get_instance_private (self);
 
-  vbox = gtk_vbox_new(FALSE, 2);
-
-  gtk_box_pack_start(GTK_BOX(vbox), menubar, TRUE, TRUE, 0);
-  gtk_box_pack_start(GTK_BOX(vbox), arena, TRUE, TRUE, 0);
-  gtk_box_pack_start(GTK_BOX(vbox), statustab, TRUE, TRUE, 0);
-  gtk_box_pack_start(GTK_BOX(vbox), cmdwin, TRUE, TRUE, 0);
-
-  gtk_container_add(GTK_CONTAINER(mainwin), vbox);
-
-  gtk_widget_show(menubar);
-  gtk_widget_show(cmdwin);
-  gtk_widget_show(statustab);
-  gtk_widget_show(arena);
-  gtk_widget_show(vbox);
-  gtk_widget_show(mainwin);
-}
-
-static void
-ui_window_init(Map *map, GRobot *robot)
-{
-  mainwin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-  g_signal_connect(G_OBJECT(mainwin), "destroy",
+  g_signal_connect(G_OBJECT(self), "destroy",
 		   G_CALLBACK(on_ui_window_destroy), NULL);
 
-  gtk_window_set_title(GTK_WINDOW(mainwin), "GNU Robots");
+  gtk_window_set_title(GTK_WINDOW(self), "GNU Robots");
 
-  menubar = ui_window_menu();
+  self->priv->menubar = ui_window_menu(self);
   /* stdio is redirected in here...: */
-  cmdwin = ui_cmdwin_new();
+  self->priv->cmdwin = ui_cmdwin_new();
   /* ^so that's needed before guile can start... */
 
-  arena = ui_arena_new(map);
-  statustab = ui_status_new();
-  ui_status_set_robot(UI_STATUS(statustab), robot);
+  self->priv->arena = ui_arena_new(NULL);
+  self->priv->statustab = ui_status_new();
 
-  ui_window_postinit();
+  gtk_window_set_titlebar(GTK_WINDOW(self), self->priv->menubar);
+  GtkWidget *vbox;
+
+  vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+
+  gtk_box_pack_start(GTK_BOX(vbox), self->priv->arena, TRUE, TRUE, 0);
+  gtk_box_pack_start(GTK_BOX(vbox), self->priv->statustab, TRUE, TRUE, 0);
+  gtk_box_pack_start(GTK_BOX(vbox), self->priv->cmdwin, TRUE, TRUE, 0);
+
+  gtk_container_add(GTK_CONTAINER(self), vbox);
+
+  gtk_widget_show_all(vbox);
+  gtk_widget_show_all(GTK_WIDGET(self));
 }
 
-void
-ui_window_main(Map *map, GRobot *robot)
+GtkWidget *
+ui_window_new(Map *map, GRobot *robot)
 {
-  g_return_if_fail(G_IS_MAP(map));
-  g_return_if_fail(G_IS_ROBOT(robot));
+  g_return_val_if_fail(G_IS_MAP(map), NULL);
+  g_return_val_if_fail(G_IS_ROBOT(robot), NULL);
 
-  gdk_threads_init();
-  gdk_threads_enter();
-  ui_window_init(map, robot);
+  return g_object_new(UI_WINDOW_TYPE,
+		      "map", map, "robot", robot,
+		      NULL);
+}
 
-  gtk_main();
-  gdk_threads_leave();
+static void
+startup(GtkApplication* app,
+	gpointer        user_data[])
+{
+  GActionEntry actions[] =
+    {{"about", about_activated, NULL, NULL, NULL},
+     {"quit", quit_activated, NULL, NULL, NULL}};
+
+  g_action_map_add_action_entries (G_ACTION_MAP (app),
+  				   actions,
+  				   G_N_ELEMENTS (actions),
+  				   app);
+
+  GMenu *gmenu = g_menu_new();
+
+  g_menu_append(gmenu, "_About", "app.about");
+  g_menu_append(gmenu, "_Quit", "app.quit");
+
+  gtk_application_set_app_menu(app, G_MENU_MODEL(gmenu));
+
+  gtk_application_set_accels_for_action
+    (app, "app.quit", (const gchar*[]) {"<Ctrl>Q", NULL});
+  gtk_application_set_accels_for_action
+    (app, "win.map-open", (const gchar*[]) {"<Ctrl>O", NULL});
+  gtk_application_set_accels_for_action
+    (app, "win.scheme-interrupt", (const gchar*[]) {"<Ctrl>C", NULL});
+}
+
+static void
+activate(GtkApplication* app,
+	 gpointer        user_data[])
+{
+  GtkWidget *window;
+
+  window = ui_window_new(MAP(user_data[0]), G_ROBOT(user_data[1]));
+  gtk_application_add_window(app, GTK_WINDOW(window));
+
+  gtk_widget_show_all (window);
+}
+
+gint
+ui_window_main(Map *map, GRobot *robot, gint argc, gchar **argv)
+{
+  g_return_val_if_fail(G_IS_MAP(map), EXIT_FAILURE);
+  g_return_val_if_fail(G_IS_ROBOT(robot), EXIT_FAILURE);
+
+  gpointer user_data[2] = {map, robot};
+
+  GtkApplication *app = gtk_application_new("org.gnu.gnurobots",
+					    G_APPLICATION_FLAGS_NONE);
+  g_signal_connect(app, "startup", G_CALLBACK(startup), user_data);
+  g_signal_connect(app, "activate", G_CALLBACK(activate), user_data);
+  gint status = g_application_run(G_APPLICATION(app), argc, argv);
+  g_object_unref(app);
+
+  return status;
 }
 
 GOptionGroup*

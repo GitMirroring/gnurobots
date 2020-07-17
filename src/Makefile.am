@@ -18,7 +18,7 @@
 bin_PROGRAMS = gnurobots
 
 AM_CFLAGS = -Wall \
-	$(GUILE_CFLAGS) $(GTK2_CFLAGS) \
+	$(GUILE_CFLAGS) $(GTK_CFLAGS) \
 	$(VTE_CFLAGS) $(GTHREAD2_CFLAGS) \
 	-I$(top_builddir)/include \
    	-DPKGLIBDIR=\"$(pkglibdir)\" \
@@ -30,4 +30,4 @@ AM_CFLAGS = -Wall \
 gnurobots_SOURCES = main.c api.c map.c grobot.c \
 	ui-window.c ui-cmdwin.c ui-arena.c ui-status.c
 gnurobots_LDFLAGS = $(GUILE_LDFLAGS) $(GTHREAD2_LIBS) \
-	$(GTK2_LIBS) $(VTE_LIBS) -lutil
+	$(GTK_LIBS) $(VTE_LIBS) -lutil

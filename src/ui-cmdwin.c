@@ -28,15 +28,20 @@ struct _UICmdWinPrivate
 	GtkWidget *vte;
 };
 
-G_DEFINE_TYPE_WITH_CODE(UICmdWin, ui_cmdwin, GTK_TYPE_VBOX, G_ADD_PRIVATE(UICmdWin))
+G_DEFINE_TYPE_WITH_CODE(UICmdWin, ui_cmdwin, GTK_TYPE_BOX, G_ADD_PRIVATE(UICmdWin))
 
 GtkWidget *ui_cmdwin_new(void)
 {
-	return GTK_WIDGET(g_object_new(UI_TYPE_CMDWIN, NULL));
+  UICmdWin *self = g_object_new(UI_TYPE_CMDWIN, NULL);
+
+  return GTK_WIDGET(self);
 }
 
 static void ui_cmdwin_init(UICmdWin *cmdwin)
 {
+	gtk_orientable_set_orientation(GTK_ORIENTABLE(cmdwin),
+				       GTK_ORIENTATION_VERTICAL);
+
 	int master_pty, slave_pty;
 
 	cmdwin->priv = ui_cmdwin_get_instance_private(cmdwin);
@@ -61,7 +66,9 @@ static void ui_cmdwin_init(UICmdWin *cmdwin)
 	fflush (stdout); setlinebuf (stdout);
 	fflush (stderr); setlinebuf (stderr);
 
-	vte_terminal_set_pty(VTE_TERMINAL(cmdwin->priv->vte), master_pty);
+	VtePty *fpty = vte_pty_new_foreign_sync(master_pty, NULL, NULL);
+
+	vte_terminal_set_pty(VTE_TERMINAL(cmdwin->priv->vte), fpty);
 
 	gtk_widget_show(cmdwin->priv->vte);
 }

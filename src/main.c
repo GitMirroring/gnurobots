@@ -300,7 +300,7 @@ main(int argc, char **argv)
 
   /* Initialize the GUI */
   g_printf("Loading GTK Interface ... Please wait\n\n");
-  ui_window_main(map, robot);
+  ui_window_main(map, robot, argc, argv);
 
   print_robot_summary(robot);
   g_thread_unref(guile_thread);

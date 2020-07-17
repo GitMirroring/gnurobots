@@ -68,6 +68,7 @@ static char** xpm[TILE_LAST] = \
 
 struct _UIArenaAnimate
 {
+  cairo_surface_t *surface;
   UIArena *arena;
   gint from_x;
   gint from_y;
@@ -86,6 +87,7 @@ typedef struct _UIArenaAnimate UIArenaAnimate;
 
 struct _UIArenaPrivate
 {
+  cairo_surface_t *surface;
   GtkDrawingArea *arena;
   GtkLabel *filelabel;
 
@@ -99,12 +101,13 @@ struct _UIArenaPrivate
   gulong connected_signals[LAST_CONN_SIGNAL];
 };
 
-G_DEFINE_TYPE_WITH_CODE(UIArena, ui_arena, GTK_TYPE_VBOX, G_ADD_PRIVATE(UIArena))
+G_DEFINE_TYPE_WITH_CODE(UIArena, ui_arena, GTK_TYPE_BOX, G_ADD_PRIVATE(UIArena))
 
 static gboolean
-ui_arena_expose(GtkWidget *widget, GdkEventExpose *event, UIArena *arena)
+ui_arena_draw_handler(GtkWidget *widget, cairo_t *cr, UIArena *uiarena)
 {
-  ui_arena_draw(arena);
+  cairo_set_source_surface(cr, uiarena->priv->surface, 0, 0);
+  cairo_paint(cr);
 
   return FALSE;
 }
@@ -112,11 +115,14 @@ ui_arena_expose(GtkWidget *widget, GdkEventExpose *event, UIArena *arena)
 static void
 ui_arena_init(UIArena *self)
 {
+  gtk_orientable_set_orientation(GTK_ORIENTABLE(self),
+				 GTK_ORIENTATION_VERTICAL);
+
   self->priv = ui_arena_get_instance_private(self);
 
   self->priv->map = NULL;
-  self->priv->width = 400;
-  self->priv->height = 200;
+  self->priv->width = TILE_SIZE * DEFAULT_MAP_COLUMNS;
+  self->priv->height = TILE_SIZE * DEFAULT_MAP_ROWS;
 
   self->priv->animation_queue = g_async_queue_new_full(g_free);
 
@@ -125,21 +131,27 @@ ui_arena_init(UIArena *self)
   gtk_widget_set_size_request(GTK_WIDGET(self->priv->arena),
 			      self->priv->width,
 			      self->priv->height);
+  self->priv->surface = cairo_image_surface_create
+    (CAIRO_FORMAT_ARGB32,
+     self->priv->width,
+     self->priv->height);
 
-  g_signal_connect(G_OBJECT(self->priv->arena), "expose_event",
-		   G_CALLBACK(ui_arena_expose), self);
+  g_signal_connect(G_OBJECT(self->priv->arena), "draw",
+		   G_CALLBACK(ui_arena_draw_handler), self);
 
   gtk_widget_set_events(GTK_WIDGET(self->priv->arena),
 			GDK_EXPOSURE_MASK | GDK_BUTTON_PRESS_MASK);
 
   /* Set up the Map File Name Display */
-  GtkWidget* head = gtk_table_new(1, 2, FALSE);
+  GtkWidget* head = gtk_grid_new();
+  gtk_grid_set_column_homogeneous(GTK_GRID(head), FALSE);
+  gtk_grid_set_column_spacing(GTK_GRID(head), 10);
   self->priv->filelabel = GTK_LABEL(gtk_label_new("No map loaded."));
   gtk_label_set_justify(self->priv->filelabel, GTK_JUSTIFY_LEFT);
   gtk_label_set_selectable(self->priv->filelabel, TRUE);
   GtkWidget* lab = GTK_WIDGET(gtk_label_new("Map"));
-  gtk_table_attach(GTK_TABLE(head), lab, 0, 1, 0, 1, GTK_SHRINK, GTK_SHRINK, 6, 0);
-  gtk_table_attach(GTK_TABLE(head), GTK_WIDGET(self->priv->filelabel), 1, 2, 0, 1, GTK_FILL, GTK_SHRINK, 6, 0);
+  gtk_grid_attach(GTK_GRID(head), lab, 0, 0, 1, 1);
+  gtk_grid_attach(GTK_GRID(head), GTK_WIDGET(self->priv->filelabel), 1, 0, 1, 1);
 
   /* Add the Graphical Map and File Label to UIArean */
   gtk_box_set_homogeneous(GTK_BOX(self), FALSE);
@@ -238,7 +250,7 @@ ui_arena_draw(UIArena *self)
 {
   g_return_if_fail(IS_UI_ARENA(self));
 
-  cairo_t *cr = gdk_cairo_create((GTK_WIDGET(self->priv->arena))->window);
+  cairo_t *cr = cairo_create(self->priv->surface);
   cairo_push_group(cr);
   gint col, row;
 
@@ -265,9 +277,18 @@ ui_arena_draw(UIArena *self)
   cairo_pop_group_to_source(cr);
   cairo_paint(cr);
 
-  gtk_widget_queue_draw(GTK_WIDGET(self->priv->arena));
+  cairo_rectangle_int_t rect = {0, 0,
+				map_get_max_x(self->priv->map) * TILE_SIZE,
+				map_get_max_y(self->priv->map) * TILE_SIZE};
+  cairo_region_t *crect = cairo_region_create_rectangle(&rect);
+  GdkDrawingContext *gcx = gdk_window_begin_draw_frame(gtk_widget_get_window(GTK_WIDGET(self->priv->arena)), crect);
+  cairo_region_destroy(crect);
+  cairo_t *gcr = gdk_drawing_context_get_cairo_context(gcx);
+  cairo_set_source_surface(gcr, self->priv->surface, 0, 0);
+  cairo_paint(gcr);
 
-  cairo_destroy(cr);
+  gdk_window_end_draw_frame(gtk_widget_get_window(GTK_WIDGET(self->priv->arena)), gcx);
+  gtk_widget_queue_draw(GTK_WIDGET(self->priv->arena));
 }
 
 static gboolean
@@ -276,15 +297,20 @@ ui_arena_animate(GAsyncQueue *animation_queue)
   UIArenaAnimate *animation = g_async_queue_pop(animation_queue);
   if(NULL == animation)
     return FALSE;
-  cairo_t *cr = gdk_cairo_create
-    ((GTK_WIDGET(UI_ARENA(animation->arena)->priv->arena))->window);
-  cairo_push_group(cr);
-  cairo_rectangle
-    (cr,
-     (animation->from_x < animation->to_x ? animation->from_x : animation->to_x),
+
+  GtkWidget *arena = GTK_WIDGET(UI_ARENA(animation->arena)->priv->arena);
+
+  cairo_rectangle_int_t rect =
+    {(animation->from_x < animation->to_x ? animation->from_x : animation->to_x),
      (animation->from_y < animation->to_y ? animation->from_y : animation->to_y),
      abs(animation->from_x - animation->to_x) + TILE_SIZE,
-     abs(animation->from_y - animation->to_y) + TILE_SIZE);
+     abs(animation->from_y - animation->to_y) + TILE_SIZE};
+  cairo_region_t *crect = cairo_region_create_rectangle(&rect);
+  UIArena *uiarena = UI_ARENA(animation->arena);
+  cairo_t *cr = cairo_create(uiarena->priv->surface);
+
+  cairo_push_group(cr);
+  cairo_rectangle(cr, rect.x, rect.y, rect.width, rect.height);
   cairo_clip(cr);
 
   ui_arena_draw_tile
@@ -301,18 +327,20 @@ ui_arena_animate(GAsyncQueue *animation_queue)
   cairo_pop_group_to_source(cr);
   cairo_paint(cr);
 
-  gtk_widget_queue_draw_area
-    (GTK_WIDGET(UI_ARENA(animation->arena)->priv->arena),
-     (animation->from_x < animation->to_x ? animation->from_x : animation->to_x),
-     (animation->from_y < animation->to_y ? animation->from_y : animation->to_y),
-     abs(animation->from_x - animation->to_x) + TILE_SIZE,
-     abs(animation->from_y - animation->to_y) + TILE_SIZE);
-  gdk_window_process_all_updates();
-  cairo_destroy(cr);
+  GdkDrawingContext *gcx = gdk_window_begin_draw_frame
+    (gtk_widget_get_window(arena), crect);
+  cairo_region_destroy(crect);
+  cairo_t *gcr = gdk_drawing_context_get_cairo_context(gcx);
+  g_assert(NULL != uiarena->priv->surface);
+  cairo_set_source_surface(gcr, uiarena->priv->surface, 0, 0);
+  cairo_paint(gcr);
+
+  gtk_widget_queue_draw_area(arena, rect.x, rect.y, rect.width, rect.height);
+  gdk_window_end_draw_frame(gtk_widget_get_window(arena), gcx);
+  gtk_widget_queue_draw(arena);
 
   animation->iteration = animation->iteration - 1;
 
-  UIArena *uiarena = UI_ARENA(animation->arena);
   if(0 == animation->iteration)
       g_free(animation);
   else
@@ -325,7 +353,6 @@ ui_arena_animate(GAsyncQueue *animation_queue)
     }
   else
     return TRUE;
-
 }
 
 static void
@@ -454,18 +481,20 @@ ui_arena_set_map(UIArena *arena, Map *map)
   gtk_widget_set_size_request(GTK_WIDGET(arena), arena->priv->width,
 			      arena->priv->height);
   arena->priv->connected_signals[MAP_UPDATE] = g_signal_connect(map, "map-update", G_CALLBACK(ui_arena_on_map_update), arena);
-  arena->priv->connected_signals[MAP_MOVE] = g_signal_connect(map, "map-move",   G_CALLBACK(ui_arena_on_map_move),   arena);
+  arena->priv->connected_signals[MAP_MOVE] = g_signal_connect(map, "map-move",   G_CALLBACK(ui_arena_on_map_move), arena);
+  ui_arena_draw(arena);
 }
 
 GtkWidget *
 ui_arena_new(Map *map)
 {
-  g_return_val_if_fail(G_IS_MAP(map), NULL);
-
   UIArena* arena = UI_ARENA(g_object_new(UI_TYPE_ARENA, NULL));
 
   if(NULL != map)
-    ui_arena_set_map(arena, map);
+    {
+      g_return_val_if_fail(G_IS_MAP(map), NULL);
+      ui_arena_set_map(arena, map);
+    }
 
   return GTK_WIDGET(arena);
 }
