@@ -26,8 +26,11 @@ AM_INIT_AUTOMAKE
 dnl Checks for programs.
 AC_PROG_CC_C99
 
+dnl Check for Guile.  Prefer Guile 2.2 but use 2.0 if available.
+GUILE_PKG([2.2], [2.0])
 GUILE_FLAGS
 
+dnl GLIB and GTHREAD
 PKG_CHECK_MODULES(GLIB2, glib-2.0 >= 2.38)
 PKG_CHECK_MODULES(GTHREAD2, gthread-2.0 >= 2.4)
 
@@ -49,12 +52,6 @@ AC_CHECK_HEADERS(pty.h)
 AC_CHECK_LIB(util, openpty, [], AC_MSG_ERROR([
 
 You need openpty to build this program.
-
-]))
-
-AC_CHECK_LIB(guile-2.0, scm_to_locale_string, [], AC_MSG_ERROR([
-
-You need guile 2.0 to build this program.
 
 ]))
 
