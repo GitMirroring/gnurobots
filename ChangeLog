@@ -4,6 +4,9 @@
 
 	* GUI: updated GNU Robots to GTK3
 
+	* Scheme/Build: Configured to prefer Guile 2.2 and fall back to
+	2.0.
+
 2020-07-07  Matt Henry  <mcthenry+gnu@gmail.com>
 
 	* overhaul2 branch changes as of 2020-07-07:
