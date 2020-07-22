@@ -690,6 +690,111 @@ map_get_filename(Map *self)
   return(g_strdup(self->priv->map_filename));
 }
 
+static gboolean
+map_save_stream(Map *self, GFileOutputStream *stream, GError **error)
+{
+  g_return_val_if_fail(G_IS_MAP (self), FALSE);
+
+  GError *inner_error = NULL;
+
+  gchar buffer[1] = "\0";
+  for(gint y = 0; y < map_get_max_y(self); y++)
+    {
+      for(gint x = 0; x < map_get_max_x(self); x++)
+	{
+	  gchar loc_char = map_get_loc_thing_char(self, x, y);
+	  buffer[0] = loc_char;
+	  g_output_stream_write(G_OUTPUT_STREAM(stream), buffer, 1, NULL, &inner_error);
+	  if(NULL != inner_error)
+	    {
+	      g_propagate_error(error, inner_error);
+	      return FALSE;
+	    }
+	  buffer[0] = '\0';
+	}
+      buffer[0] = '\n';
+      g_output_stream_write(G_OUTPUT_STREAM(stream), buffer, 1, NULL, &inner_error);
+      buffer[0] = '\0';
+    }
+
+  return TRUE;
+}
+
+gboolean
+map_save_filename (Map *self, const gchar *filename, GError **error)
+{
+  g_return_val_if_fail(G_IS_MAP (self), FALSE);
+
+  if(map_get_max_x(self) == 0 || map_get_max_y(self) == 0) {
+    g_error("map_load_filename: attempt to save file before initializing max_x and max_y.");
+    return(FALSE);
+  }
+  if(NULL == filename)
+    {
+      g_set_error (error,
+                   0, // error domain
+                   ERROR_MAP_FILENAME_NULL, // error code
+                   "Filename not set (is NULL).");
+      return FALSE;
+    }
+
+  GFile *file = g_file_new_for_path(filename);
+
+  gboolean retval = FALSE;
+  GError *inner_error = NULL;
+  GFileOutputStream *stream =
+    g_file_replace(file, NULL, FALSE, G_FILE_CREATE_NONE, NULL, &inner_error);
+  if (NULL == inner_error)
+  {
+    map_save_stream(self, stream, &inner_error);
+    if(NULL == inner_error)
+      {
+	if(filename != self->priv->map_filename)
+	  self->priv->map_filename = g_strdup(filename);
+	retval = TRUE;
+      }
+    else
+      {
+	g_propagate_error(error, inner_error);
+	retval = FALSE;
+      }
+    g_output_stream_close (G_OUTPUT_STREAM(stream), NULL, NULL);
+    g_object_unref(stream);
+  }
+  else /* else, no file to open */
+  {
+    g_propagate_error(error, inner_error);
+    retval = FALSE;
+  }
+  g_object_unref(file);
+
+  g_signal_emit(self, map_signals[MAP_UPDATE], 0 /* details */);
+  return retval;
+}
+
+gboolean
+map_save (Map *self, GError **error)
+{
+  g_return_val_if_fail(G_IS_MAP (self), FALSE);
+
+  if(map_get_max_x(self) == 0 || map_get_max_y(self) == 0) {
+    g_error("map_load_filename: attempt to save file before initializing max_x and max_y.");
+    return FALSE;
+  }
+
+  GError *inner_error = NULL;
+  map_save_filename(self, self->priv->map_filename, &inner_error);
+  if (NULL != inner_error)
+    {
+      g_propagate_error(error, inner_error);
+      return FALSE;
+    }
+  else
+    {
+      return TRUE;
+    }
+}
+
 /* Sequence of positive coords closest to origin given. */
 static MapCoords*
 map_iterate_pyramid(Map *self, gint x, gint y, gint max_x, gint max_y, gchar on_loc_thing_char)

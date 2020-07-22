@@ -130,7 +130,7 @@ gboolean map_init_map(Map *self);
  * This will emit a map-update signal.
  *
  * \param[in, out] self the map to update
- * \param[in] filename the path and name of the file to load.  It is
+ * \param[in] filename the path and name of the file to save to.  It is
  *            safe to free this after the function completes.
  * \param[out] error a GError object representing details about errors
  *             encountered. error is set to NULL if the function is
@@ -139,6 +139,39 @@ gboolean map_init_map(Map *self);
  * \returns TRUE if successful; FALSE otherwise.
  */
 gboolean map_load_filename(Map *self, const gchar *filename, GError **error);
+/** Saves the map to filename.
+ *
+ * Saves the map to the given filename.
+ *
+ * Initially all locations are set to be walls, so the load will add
+ * itself into a map the size of map_get_max_x and map_get_max_y.
+ *
+ * This will emit a map-update signal.
+ *
+ * \param[in, out] self the map to update
+ * \param[in] filename the path and name of the file to load.  It is
+ *            safe to free this after the function completes.
+ * \param[out] error a GError object representing details about errors
+ *             encountered. error is set to NULL if the function is
+ *             successful.
+ *
+ * \returns TRUE if successful; FALSE otherwise.
+ */
+gboolean map_save_filename(Map *self, const gchar *filename, GError **error);
+/** Saves the map.
+ *
+ * Saves the map to the previously set filename.
+ *
+ * This will emit a map-update signal.
+ *
+ * \param[in, out] self the map to update
+ * \param[out] error a GError object representing details about errors
+ *             encountered. error is set to NULL if the function is
+ *             successful.
+ *
+ * \returns TRUE if successful; FALSE otherwise.
+ */
+gboolean map_save(Map *self, GError **error);
 
 /** @} */
 

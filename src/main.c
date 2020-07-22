@@ -123,6 +123,9 @@ static gchar *map_filename = NULL;
 /** Flag determining whether the user is requesting version information.
  */
 static gboolean version = FALSE;
+/** Flag determining whether to enter map editing mode.
+ */
+static gboolean map_edit = FALSE;
 
 /** Program options.
  */
@@ -131,6 +134,7 @@ static GOptionEntry entries[] =
  { "energy", 'e', 0, G_OPTION_ARG_INT, &robot_energy, "Starting energy for the robot.", "N" },
  { "shields", 's', 0, G_OPTION_ARG_INT, &robot_shields, "Starting shields for the robot", "N" },
  { "map-file", 'f', 0, G_OPTION_ARG_FILENAME, &map_filename, "Map file to load on startup.", "M" },
+ { "map-edit", 'm', 0, G_OPTION_ARG_NONE, &map_edit, "Enable map editing mode.", NULL },
  { "version", 'V', 0, G_OPTION_ARG_NONE, &version, "Print version information and exit.", NULL },
  { NULL }
 };
@@ -296,11 +300,11 @@ main(int argc, char **argv)
 		   G_CALLBACK(print_robot_summary), NULL);
 
   /* Initialize Guile/Scheme */
-  GThread *guile_thread = api_init(argc, argv, robot);
+  GThread *guile_thread = api_init(argc, argv, robot, map, map_edit);
 
   /* Initialize the GUI */
   g_printf("Loading GTK Interface ... Please wait\n\n");
-  ui_window_main(map, robot, argc, argv);
+  ui_window_main(map, robot, argc, argv, map_edit);
 
   print_robot_summary(robot);
   g_thread_unref(guile_thread);

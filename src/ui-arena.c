@@ -39,9 +39,12 @@
 
 enum conn_signals
 {
-	MAP_UPDATE,
-	MAP_MOVE,
-	LAST_CONN_SIGNAL
+ MAP_UPDATE,
+ MAP_MOVE,
+ DRAW,
+ BUTTON_PRESSED,
+ MOTION_NOTIFY,
+ LAST_CONN_SIGNAL
 };
 
 enum tile_index
@@ -88,8 +91,10 @@ typedef struct _UIArenaAnimate UIArenaAnimate;
 struct _UIArenaPrivate
 {
   cairo_surface_t *surface;
-  GtkDrawingArea *arena;
-  GtkLabel *filelabel;
+  GtkDrawingArea  *arena;
+  GtkLabel        *filelabel;
+  GtkWidget       *toolbar;
+  GSList          *toolbar_tiles;
 
   Map *map;
 
@@ -99,9 +104,21 @@ struct _UIArenaPrivate
   GAsyncQueue *animation_queue;
 
   gulong connected_signals[LAST_CONN_SIGNAL];
+
+  gboolean map_edit;
 };
 
+enum ui_arena_properties
+  {
+   UI_ARENA_PROP_0,
+   UI_ARENA_PROP_MAP,
+   UI_ARENA_PROP_MAP_EDIT,
+   UI_ARENA_PROP_LAST
+  };
+
 G_DEFINE_TYPE_WITH_CODE(UIArena, ui_arena, GTK_TYPE_BOX, G_ADD_PRIVATE(UIArena))
+
+static void ui_arena_map_edit_init(UIArena *self);
 
 static gboolean
 ui_arena_draw_handler(GtkWidget *widget, cairo_t *cr, UIArena *uiarena)
@@ -136,7 +153,7 @@ ui_arena_init(UIArena *self)
      self->priv->width,
      self->priv->height);
 
-  g_signal_connect(G_OBJECT(self->priv->arena), "draw",
+  self->priv->connected_signals[DRAW] = g_signal_connect(G_OBJECT(self->priv->arena), "draw",
 		   G_CALLBACK(ui_arena_draw_handler), self);
 
   gtk_widget_set_events(GTK_WIDGET(self->priv->arena),
@@ -153,7 +170,7 @@ ui_arena_init(UIArena *self)
   gtk_grid_attach(GTK_GRID(head), lab, 0, 0, 1, 1);
   gtk_grid_attach(GTK_GRID(head), GTK_WIDGET(self->priv->filelabel), 1, 0, 1, 1);
 
-  /* Add the Graphical Map and File Label to UIArean */
+  /* Add the Graphical Map and File Label to UIArena */
   gtk_box_set_homogeneous(GTK_BOX(self), FALSE);
   gtk_box_pack_start(GTK_BOX(self), head, FALSE, TRUE, 0);
   gtk_box_pack_start(GTK_BOX(self), GTK_WIDGET(self->priv->arena), TRUE, TRUE, 0);
@@ -164,8 +181,68 @@ ui_arena_init(UIArena *self)
 }
 
 static void
+ui_arena_set_property(GObject *self, guint prop_id, const GValue *value,
+		      GParamSpec *pspec)
+{
+  /* it's not null if we got it, but it might not be ours */
+  g_return_if_fail(IS_UI_ARENA(self));
+
+  UIArena *arena = UI_ARENA(self);
+  GObject *obj;
+
+  switch (prop_id)
+    {
+    case UI_ARENA_PROP_MAP:
+      obj = g_value_get_object(value);
+      if(NULL != arena->priv->map)
+	g_object_unref(arena->priv->map);
+      arena->priv->map = NULL;
+      if(NULL != obj)
+	{
+	  g_assert(G_IS_MAP(obj));
+	  arena->priv->map = g_object_ref(MAP(obj));
+	  ui_arena_set_map(arena, arena->priv->map);
+	}
+      break;
+    case UI_ARENA_PROP_MAP_EDIT:
+      arena->priv->map_edit = g_value_get_boolean(value);
+      /* Setup for Map editing */
+      if(arena->priv->map_edit)
+	ui_arena_map_edit_init(arena);
+      break;
+    default:
+      G_OBJECT_WARN_INVALID_PROPERTY_ID(self, prop_id, pspec);
+      break;
+    }
+}
+
+static void
+ui_arena_get_property(GObject *self, guint prop_id, GValue *value,
+		      GParamSpec *pspec)
+{
+  /* it's not null if we got it, but it might not be ours */
+  g_return_if_fail(IS_UI_ARENA(self));
+
+  UIArena *arena = UI_ARENA(self);
+
+  switch (prop_id)
+    {
+    case UI_ARENA_PROP_MAP:
+      g_value_set_object(value, g_object_ref(G_OBJECT(arena->priv->map)));
+      break;
+    case UI_ARENA_PROP_MAP_EDIT:
+      g_value_set_boolean(value, arena->priv->map_edit);
+      break;
+    default:
+      G_OBJECT_WARN_INVALID_PROPERTY_ID(self, prop_id, pspec);
+      break;
+    }
+}
+
+static void
 ui_arena_class_init(UIArenaClass *klass)
 {
+  GObjectClass *object_class = G_OBJECT_CLASS (klass);
   for(gint i = 0; i < TILE_LAST; i++)
     {
       tile_buf[i] = gdk_pixbuf_new_from_xpm_data((const gchar **)xpm[i]);
@@ -177,6 +254,24 @@ ui_arena_class_init(UIArenaClass *klass)
 		  gdk_pixbuf_get_height(tile_buf[i]),
 		  TILE_SIZE);
     }
+
+  object_class->set_property = ui_arena_set_property;
+  object_class->get_property = ui_arena_get_property;
+
+  g_object_class_install_property
+    (G_OBJECT_CLASS(klass), UI_ARENA_PROP_MAP,
+     g_param_spec_object("map",
+			 "GNU Robots Map",
+			 "Map to use for the robot's exploration.",
+			 G_TYPE_OBJECT,
+			 G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
+  g_object_class_install_property
+    (G_OBJECT_CLASS(klass), UI_ARENA_PROP_MAP_EDIT,
+     g_param_spec_boolean("map-edit",
+			  "Map Edit Mode",
+			  "Use map editing mode instead of robot exploration mode.",
+			  FALSE,
+			  G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 }
 
 static void
@@ -486,15 +581,195 @@ ui_arena_set_map(UIArena *arena, Map *map)
 }
 
 GtkWidget *
-ui_arena_new(Map *map)
+ui_arena_new(Map *map, gboolean map_edit)
 {
-  UIArena* arena = UI_ARENA(g_object_new(UI_TYPE_ARENA, NULL));
+  UIArena* arena = NULL;
 
-  if(NULL != map)
-    {
-      g_return_val_if_fail(G_IS_MAP(map), NULL);
-      ui_arena_set_map(arena, map);
-    }
+  if(NULL == map)
+    arena = UI_ARENA(g_object_new(UI_TYPE_ARENA,
+				  "map-edit", map_edit,
+				  NULL));
+  else
+    arena = UI_ARENA(g_object_new(UI_TYPE_ARENA,
+				  "map", map,
+				  "map-edit", map_edit,
+				  NULL));
 
   return GTK_WIDGET(arena);
+}
+
+/***************** Map Update Functions *****************/
+
+/** Number of tile types the user can edit on the map
+ */
+#define NUM_TILES 6
+/** Characters used for each tile type (see configs.h), in the same
+ *  order as the toolbar.
+ */
+static const gint tile_char[NUM_TILES] =
+  {SPACE,      WALL,      PRIZE,      FOOD,      BADDIE,      ROBOT};
+/** Descriptions for each tile type (see configs.h), in the same
+ *  order as the toolbar.
+ */
+static const gchar* tile_text[NUM_TILES] =
+  {"Space",    "Wall",    "Prize",    "Food",    "Baddie",    "Robot"};
+/** tile_index for each tile type (see configs.h), in the same
+ *  order as the toolbar.
+ */
+static const gint tile_index[NUM_TILES] =
+  {TILE_SPACE, TILE_WALL, TILE_PRIZE, TILE_FOOD, TILE_BADDIE, TILE_ROBOT};
+
+/** Check the toolbar to determine which tile type is currently selected.
+ *
+ * \param[in] self the UIArena being checked.
+ *
+ * \returns a character representing the location type (as defined in
+ * configs.h).
+ */
+static gchar
+toolbar_selected_char(UIArena *self)
+{
+  gchar retval = '\0';
+  gint item = NUM_TILES + 1;
+  for(gint i = 0; i < g_slist_length(self->priv->toolbar_tiles); i++)
+    {
+      GtkToolItem *button = GTK_TOOL_ITEM(g_slist_nth_data(self->priv->toolbar_tiles, i));
+      if(gtk_toggle_tool_button_get_active(GTK_TOGGLE_TOOL_BUTTON(button)))
+	{
+	  for(gint j = 0; j < NUM_TILES; j++)
+	    {
+	      if(g_strcmp0(gtk_tool_button_get_label(GTK_TOOL_BUTTON(button)), tile_text[j]) == 0)
+		{
+		  item = j;
+		  break;
+		}
+	    }
+	  break;
+	}
+    }
+  g_return_val_if_fail(item < NUM_TILES, retval); /* No toolbar tile is selected */
+  retval = tile_char[item];
+  return retval;
+}
+
+/** Change the map at location x, y (GUI coordinates) to match the
+ * currently selected tile type.
+ *
+ * \param[in] self the UIArena being modified.
+ * \param[in] x    the x GUI coordinate (will be converted to a map
+ *                 coordinate).
+ * \param[in] y    the y GUI coordinate (will be converted to a map
+ *                 coordinate).
+ */
+static void
+map_edit(UIArena *self, gint x, gint y)
+{
+  x = (x - (x % TILE_SIZE)) / TILE_SIZE;
+  y = (y - (y % TILE_SIZE)) / TILE_SIZE;
+
+  g_debug("ui-arena:button_press_handler: Primary button (x, y): (%d, %d)\n", x, y);
+  gchar loc_char = toolbar_selected_char(self);
+  g_debug("ui-arena: button_press_handler: '%c' is selected for (%d, %d)\n", loc_char, x, y);
+  gchar old_loc_char = map_get_loc_thing_char(self->priv->map, x, y);
+  if(old_loc_char != loc_char)
+    {
+      if(old_loc_char == WALL)
+	map_set_loc(self->priv->map, x, y, FALSE);
+      else if(loc_char == WALL)
+	map_set_loc(self->priv->map, x, y, TRUE);
+
+      switch(loc_char)
+	{
+	case WALL:
+	case SPACE:
+	  map_remove_thing(self->priv->map, x, y);
+	  break;
+	case FOOD:
+	case PRIZE:
+	case BADDIE:
+	case ROBOT:
+	  map_place_thing(self->priv->map, x, y, loc_char, EAST, NULL);
+	  break;
+	default:
+	  g_error("ui-arena: button_press_handler: Unknown loc_char: %c", loc_char);
+	}
+    }
+}
+
+/* Handle button click events, modifying the map if the primary button
+ * is clicked.
+ */
+static gboolean
+button_press_handler(GtkWidget      *widget,
+		     GdkEventButton *event,
+		     gpointer        data)
+{
+  if (event->button == GDK_BUTTON_PRIMARY)
+    {
+      map_edit(UI_ARENA(data), event->x, event->y);
+    }
+  else if (event->button == GDK_BUTTON_SECONDARY)
+    {
+      g_debug("Secondary button\n");
+    }
+
+  /* We've handled the event, stop processing */
+  return TRUE;
+}
+
+/* Handle motion events by continuing to draw if button 1 is
+ * still held down. 
+ */
+static gboolean
+motion_notify_handler (GtkWidget      *widget,
+		       GdkEventMotion *event,
+		       gpointer        data)
+{
+  if (event->state & GDK_BUTTON1_MASK)
+      map_edit(UI_ARENA(data), event->x, event->y);
+
+  /* We've handled it, stop processing */
+  return TRUE;
+}
+
+/** Set up a toolbar and event handlers for map editing.
+ *
+ * The toolbar will be added to UIArena at the start (will fall after
+ * any other items already packed at the start).
+ *
+ * \param[in, out] self the UIArena object to be modified.
+ */
+static void
+ui_arena_map_edit_init(UIArena *self)
+{
+  GtkIconTheme *theme = gtk_icon_theme_get_default();
+  gtk_icon_theme_append_search_path(theme, "/home/mhenry/programs/gnurobots/icons");
+
+  self->priv->connected_signals[BUTTON_PRESSED] =
+    g_signal_connect(G_OBJECT(self->priv->arena), "button-press-event",
+		     G_CALLBACK(button_press_handler), self);
+  self->priv->connected_signals[MOTION_NOTIFY] =
+    g_signal_connect(G_OBJECT(self->priv->arena), "motion-notify-event",
+		     G_CALLBACK(motion_notify_handler), self);
+  gtk_widget_add_events (GTK_WIDGET(self->priv->arena),
+			 GDK_BUTTON_PRESS_MASK | GDK_POINTER_MOTION_MASK);
+
+  self->priv->toolbar = gtk_toolbar_new();
+  self->priv->toolbar_tiles = NULL;
+  GSList *group = NULL;
+  for(gint i = 0; i < NUM_TILES; i++)
+    {
+      GtkToolItem *item = gtk_radio_tool_button_new(group);
+      gtk_tool_button_set_label(GTK_TOOL_BUTTON(item), tile_text[i]);
+      gtk_tool_item_set_tooltip_text(GTK_TOOL_ITEM(item), tile_text[i]);
+      GtkWidget *image = gtk_image_new_from_pixbuf(tile_buf[tile_index[i]]);
+      gtk_tool_button_set_icon_widget(GTK_TOOL_BUTTON(item), image);
+      gtk_toolbar_insert(GTK_TOOLBAR(self->priv->toolbar), item, i);
+      group = gtk_radio_tool_button_get_group(GTK_RADIO_TOOL_BUTTON(item));
+      self->priv->toolbar_tiles =
+	g_slist_append(self->priv->toolbar_tiles, item);
+    }
+
+  gtk_box_pack_start(GTK_BOX(self), self->priv->toolbar, FALSE, TRUE, 0);
+  gtk_widget_show_all(self->priv->toolbar);
 }

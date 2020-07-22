@@ -40,6 +40,7 @@ struct _UIWindowPrivate {
 
   Map *map;
   GRobot *robot;
+  gboolean map_edit;
 };
 
 enum ui_window_properties
@@ -47,6 +48,7 @@ enum ui_window_properties
    UI_WINDOW_PROP_0,
    UI_WINDOW_PROP_MAP,
    UI_WINDOW_PROP_ROBOT,
+   UI_WINDOW_PROP_MAP_EDIT,
    UI_WINDOW_PROP_LAST
   };
 
@@ -57,6 +59,9 @@ ui_window_dispose (GObject *self)
 {
   g_action_map_remove_action(G_ACTION_MAP(self), "map-open");
   g_action_map_remove_action(G_ACTION_MAP(self), "scheme-interrupt");
+
+  g_object_unref(UI_WINDOW(self)->priv->map);
+  g_object_unref(UI_WINDOW(self)->priv->robot);
 
   /* These should all get disposed when the window disposes, but we'll
      clear the priv object anyway */
@@ -72,12 +77,6 @@ ui_window_dispose (GObject *self)
 static void
 ui_window_finalize (GObject *self)
 {
-  GValue *value = NULL;
-
-  g_value_init_from_instance(value, G_OBJECT(NULL));
-  g_object_set_property(self, "map", value);
-  g_object_set_property(self, "robot", value);
-
   G_OBJECT_CLASS (ui_window_parent_class)->finalize (self);
 }
 
@@ -95,21 +94,31 @@ ui_window_set_property(GObject *self, guint prop_id, const GValue *value,
     {
     case UI_WINDOW_PROP_MAP:
       obj = g_value_get_object(value);
-      if(NULL != obj)
-	  g_assert(G_IS_MAP(obj));
       if(NULL != win->priv->map)
 	g_object_unref(win->priv->map);
-      win->priv->map = g_object_ref(MAP(obj));
-      ui_arena_set_map(UI_ARENA(win->priv->arena), win->priv->map);
+      win->priv->map = NULL;
+      if(NULL != obj)
+	{
+	  g_assert(G_IS_MAP(obj));
+	  win->priv->map = g_object_ref(MAP(obj));
+	}
+      g_object_set(win->priv->arena, "map", win->priv->map, NULL);
       break;
     case UI_WINDOW_PROP_ROBOT:
       obj = g_value_get_object(value);
-      if(NULL != obj)
-	g_assert(G_IS_ROBOT(obj));
       if(NULL != win->priv->robot)
 	g_object_unref(win->priv->robot);
-      win->priv->robot = g_object_ref(G_ROBOT(obj));
+      win->priv->robot = NULL;
+      if(NULL != obj)
+	{
+	  g_assert(G_IS_ROBOT(obj));
+	  win->priv->robot = g_object_ref(G_ROBOT(obj));
+	}
       ui_status_set_robot(UI_STATUS(win->priv->statustab), win->priv->robot);
+      break;
+    case UI_WINDOW_PROP_MAP_EDIT:
+      win->priv->map_edit = g_value_get_boolean(value);
+      g_object_set(win->priv->arena, "map-edit", win->priv->map_edit, NULL);
       break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID(self, prop_id, pspec);
@@ -133,6 +142,9 @@ ui_window_get_property(GObject *self, guint prop_id, GValue *value,
       break;
     case UI_WINDOW_PROP_ROBOT:
       g_value_set_object(value, g_object_ref(G_OBJECT(win->priv->robot)));
+      break;
+    case UI_WINDOW_PROP_MAP_EDIT:
+      g_value_set_boolean(value, win->priv->map_edit);
       break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID(self, prop_id, pspec);
@@ -164,6 +176,13 @@ ui_window_class_init (UIWindowClass *klass)
 			 "Robot that will explore the map.",
 			 G_TYPE_OBJECT,
 			 G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
+  g_object_class_install_property
+    (G_OBJECT_CLASS(klass), UI_WINDOW_PROP_MAP_EDIT,
+     g_param_spec_boolean("map-edit",
+			  "Map Edit Mode",
+			  "Use map editing mode instead of robot exploration mode.",
+			  FALSE,
+			  G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
   /*    GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
 	widget_class->window_state_event = gedit_window_window_state_event;
 	widget_class->configure_event = gedit_window_configure_event;
@@ -197,16 +216,16 @@ on_ui_window_destroy(GtkWidget *widget, gpointer data)
 	gtk_main_quit();
 }
 
-
 static gchar*
-ui_window_choose_file(GtkWidget *parent, gchar *title, gint num_shortcuts, gchar **shortcuts)
+ui_window_choose_file(GtkWidget *parent, gchar *title, gint num_shortcuts, gchar **shortcuts, GtkFileChooserAction action)
 {
   GtkWidget* file_chooser =
     gtk_file_chooser_dialog_new(title,
 				GTK_WINDOW(parent),
-				GTK_FILE_CHOOSER_ACTION_OPEN,
+				action,
 				"Cancel", GTK_RESPONSE_CANCEL,
-				"Open", GTK_RESPONSE_ACCEPT,
+				action == GTK_FILE_CHOOSER_ACTION_OPEN? "Open" : "Save",
+				GTK_RESPONSE_ACCEPT,
 				NULL);
 
   for(gint i = 0; i < num_shortcuts; i++)
@@ -221,7 +240,7 @@ ui_window_choose_file(GtkWidget *parent, gchar *title, gint num_shortcuts, gchar
       filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER (file_chooser));
     }
   gtk_widget_destroy(file_chooser);
- 
+
   return(filename);
 }
 
@@ -236,7 +255,7 @@ map_open_activated (GSimpleAction  *action,
   shortcuts[0] = getenv(MAPS_PATH_ENV);
   shortcuts[1] = MAPS_PATH;
 
-  gchar *map_filename = ui_window_choose_file(GTK_WIDGET(win), "Load Map File", num_shortcuts, shortcuts);
+  gchar *map_filename = ui_window_choose_file(GTK_WIDGET(win), "Load Map File", num_shortcuts, shortcuts, GTK_FILE_CHOOSER_ACTION_OPEN);
 
   g_free(shortcuts);
 
@@ -263,6 +282,69 @@ map_open_activated (GSimpleAction  *action,
       else if(NULL != robot) {
 	map_auto_place_robot(map, robot);
       }
+    }
+}
+
+static void
+map_save_as_activated (GSimpleAction  *action,
+		    GVariant       *parameter,
+		    gpointer        user_data)
+{
+  UIWindow *win = UI_WINDOW(user_data);
+  const gint num_shortcuts = 2;
+  gchar **shortcuts = g_malloc(num_shortcuts * sizeof(gchar**));
+  shortcuts[0] = getenv(MAPS_PATH_ENV);
+  shortcuts[1] = MAPS_PATH;
+
+  gchar *map_filename = ui_window_choose_file(GTK_WIDGET(win), "Save Map File", num_shortcuts, shortcuts, GTK_FILE_CHOOSER_ACTION_SAVE);
+
+  g_free(shortcuts);
+
+  if(NULL != map_filename)
+    {
+      Map *map = win->priv->map;
+      GError *error = NULL;
+      map_save_filename(map, map_filename, &error);
+      if(NULL != error)
+	{
+	  GtkWidget *dialog =
+	    gtk_message_dialog_new (GTK_WINDOW(win),
+				    GTK_DIALOG_DESTROY_WITH_PARENT,
+				    GTK_MESSAGE_ERROR,
+				    GTK_BUTTONS_CLOSE,
+				    "Error loading file '%s': %s",
+				    map_filename, error->message);
+	  gtk_dialog_run (GTK_DIALOG (dialog));
+	  gtk_widget_destroy (dialog);
+	  //	  g_error("Unable to load map: %s", error->message);
+	  g_error_free(error);
+	}
+    }
+}
+
+static void
+map_save_activated (GSimpleAction  *action,
+		    GVariant       *parameter,
+		    gpointer        user_data)
+{
+  UIWindow *win = UI_WINDOW(user_data);
+
+  Map *map = win->priv->map;
+  GError *error = NULL;
+  map_save(map, &error);
+  if(NULL != error)
+    {
+      GtkWidget *dialog =
+	gtk_message_dialog_new (GTK_WINDOW(win),
+				GTK_DIALOG_DESTROY_WITH_PARENT,
+				GTK_MESSAGE_ERROR,
+				GTK_BUTTONS_CLOSE,
+				"Error saving file: %s",
+				error->message);
+      gtk_dialog_run (GTK_DIALOG (dialog));
+      gtk_widget_destroy (dialog);
+      //	  g_error("Unable to load map: %s", error->message);
+      g_error_free(error);
     }
 }
 
@@ -324,6 +406,8 @@ ui_window_menu(UIWindow *self)
 {
   GActionEntry actions[] =
     {{"map-open", map_open_activated, NULL, NULL, NULL},
+     {"map-save", map_save_activated, NULL, NULL, NULL},
+     {"map-save-as", map_save_as_activated, NULL, NULL, NULL},
      {"scheme-interrupt", scheme_interrupt_activated, NULL, NULL, NULL}};
 
   g_action_map_add_action_entries (G_ACTION_MAP (self),
@@ -334,6 +418,8 @@ ui_window_menu(UIWindow *self)
   GMenu *gmenu = g_menu_new();
 
   g_menu_append(gmenu, "_Open Map", "win.map-open");
+  g_menu_append(gmenu, "_Save Map", "win.map-save");
+  g_menu_append(gmenu, "_Save Map As", "win.map-save-as");
   g_menu_append(gmenu, "_Interrupt Scheme", "win.scheme-interrupt");
 
   GtkWidget *mbar = gtk_header_bar_new();
@@ -365,7 +451,7 @@ ui_window_init(UIWindow *self)
   self->priv->cmdwin = ui_cmdwin_new();
   /* ^so that's needed before guile can start... */
 
-  self->priv->arena = ui_arena_new(NULL);
+  self->priv->arena = ui_arena_new(self->priv->map, self->priv->map_edit);
   self->priv->statustab = ui_status_new();
 
   gtk_window_set_titlebar(GTK_WINDOW(self), self->priv->menubar);
@@ -384,13 +470,14 @@ ui_window_init(UIWindow *self)
 }
 
 GtkWidget *
-ui_window_new(Map *map, GRobot *robot)
+ui_window_new(Map *map, GRobot *robot, gboolean map_edit)
 {
   g_return_val_if_fail(G_IS_MAP(map), NULL);
   g_return_val_if_fail(G_IS_ROBOT(robot), NULL);
 
   return g_object_new(UI_WINDOW_TYPE,
 		      "map", map, "robot", robot,
+		      "map-edit", map_edit,
 		      NULL);
 }
 
@@ -428,19 +515,20 @@ activate(GtkApplication* app,
 {
   GtkWidget *window;
 
-  window = ui_window_new(MAP(user_data[0]), G_ROBOT(user_data[1]));
+  window = ui_window_new(MAP(user_data[0]), G_ROBOT(user_data[1]),
+			 GPOINTER_TO_INT(user_data[2]));
   gtk_application_add_window(app, GTK_WINDOW(window));
 
   gtk_widget_show_all (window);
 }
 
 gint
-ui_window_main(Map *map, GRobot *robot, gint argc, gchar **argv)
+ui_window_main(Map *map, GRobot *robot, gint argc, gchar **argv, gboolean map_edit)
 {
   g_return_val_if_fail(G_IS_MAP(map), EXIT_FAILURE);
   g_return_val_if_fail(G_IS_ROBOT(robot), EXIT_FAILURE);
 
-  gpointer user_data[2] = {map, robot};
+  gpointer user_data[3] = {map, robot, GINT_TO_POINTER(map_edit)};
 
   GtkApplication *app = gtk_application_new("org.gnu.gnurobots",
 					    G_APPLICATION_FLAGS_NONE);

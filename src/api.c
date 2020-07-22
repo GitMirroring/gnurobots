@@ -25,6 +25,7 @@
 #include "config.h"
 #include "configs.h"
 #include "grobot.h"
+#include "map.h"
 #include "api.h"                /* GNU Robots API */
 
 /** Robot object to be used in all the calls to the grobot.h
@@ -294,7 +295,7 @@ api_load_robot_program(const gchar *robot_program)
  * \param[in] robot_program a file name to load into Guile.
  */
 static void
-api_repl_init(const gchar *robot_program)
+api_repl_init(const gchar *robot_program, gboolean map_edit)
 {
   scm_internal_catch(SCM_BOOL_T,
 		     (scm_t_catch_body) scm_c_eval_string,
@@ -307,6 +308,11 @@ api_repl_init(const gchar *robot_program)
   scm_internal_catch(SCM_BOOL_T,
 		     (scm_t_catch_body) scm_c_use_module,
 		     "gnurobots robot",
+		     catch_handler, NULL);
+  if(map_edit)
+      scm_internal_catch(SCM_BOOL_T,
+		     (scm_t_catch_body) scm_c_use_module,
+		     "gnurobots map",
 		     catch_handler, NULL);
   scm_internal_catch(SCM_BOOL_T,
 		     (scm_t_catch_body) scm_c_eval_string,
@@ -398,6 +404,11 @@ api_define_procedures (gpointer data)
   scm_c_export("quit");
 }
 
+static void api_define_map_procedures (gpointer data);
+/** Map object to be used in all the map calls.
+ */
+Map *map;
+
 /** The main program code that is executed after Guile starts up. 
  *
  * Pass the Scheme program as argv[1]. The program name is still
@@ -413,20 +424,23 @@ static void
 api_main_prog(void *closure, gint argc, gchar *argv[])
 {
   scm_c_define_module("gnurobots robot", api_define_procedures, NULL);
+  scm_c_define_module("gnurobots map", api_define_map_procedures, NULL);
 
   gchar *robot_program = NULL;
   if(argc > 1)
     robot_program = argv[1];
 
-  api_repl_init(robot_program);
+  gboolean map_edit = GPOINTER_TO_INT(closure);
+  api_repl_init(robot_program, map_edit);
 }
 
 /** Structure to hold argc and argv to be passed to api_callback_scm.
  */
 struct _ProgramArguments
 {
-  gint    argc; /*!< Number of arguments being passed in argv. */
-  gchar **argv; /*!< Arguments being passed as strings. */
+  gint     argc; /*!< Number of arguments being passed in argv. */
+  gchar  **argv; /*!< Arguments being passed as strings. */
+  gboolean map_edit; /*!< TRUE if the map edit module should be interned. */
 };
 
 /** Typedef to hold argc and argv to be passed to api_callback_scm.
@@ -444,7 +458,7 @@ typedef struct _ProgramArguments ProgramArguments;
 static gpointer
 api_callback_scm(ProgramArguments *args)
 {
-  scm_boot_guile(args->argc, args->argv, api_main_prog, NULL);
+  scm_boot_guile(args->argc, args->argv, api_main_prog, GINT_TO_POINTER(args->map_edit));
 
   return NULL; /* never gets here, but keeps compiler happy */
 }
@@ -456,17 +470,220 @@ api_interrupt(void)
 }
 
 GThread*
-api_init(gint argc, gchar **argv, gpointer in_robot)
+api_init(gint argc, gchar **argv, gpointer in_robot, gpointer in_map, gboolean map_edit)
 {
   g_return_val_if_fail(G_IS_ROBOT(in_robot), NULL);
 
   robot = g_object_ref(G_ROBOT(in_robot));
-
+  map = g_object_ref(MAP(in_map));
   ProgramArguments *args = g_malloc(sizeof(ProgramArguments));
   args->argc = argc;
   args->argv = argv;
+  args->map_edit = map_edit;
 
   GThread *guile_thread = g_thread_new("Guile Thread", (GThreadFunc) api_callback_scm, args);
 
   return guile_thread;
+}
+
+/***************** Map API *****************/
+
+/** Utility data for going from string to char for things.
+ */
+static gchar *things[] = {"space", "wall", "food", "prize", "baddie", "robot"};
+/** Utility data for going from string to char for things.
+ */
+static gint cthings[] = {SPACE, WALL, FOOD, PRIZE, BADDIE, ROBOT};
+
+/** Scans the list of possible things (strings) and returns a cthing
+ *   (location character).
+ *
+ * My idea here is that by return -1 on error, this won't match
+ * anything in the list of cthings.  That way, the function that uses
+ * what_thing to determine the cthing doesn't have to care if the call
+ * failed or not.
+ *
+ * \param[in] th string representing the location type.
+ * \sa what_cthing
+ *
+ * \returns -1 if not found in the list.
+ */
+static gint
+what_thing(const gchar *th)
+{
+  gint i;
+
+  for (i = 0; i < 6; i++)
+    {
+      if (strcmp(th, things[i]) == 0)
+	{
+	  return cthings[i];
+	}
+    } /* for */
+
+  /* not found */
+
+  return -1;
+}
+
+/** Scans the list of possible cthings (characters) and returns a thing
+ *   (string).
+ *
+ * My idea here is that by return NULL on error, this won't match
+ * anything in the list of things.  That way, the function that uses
+ * what_cthing to determine the cthing doesn't have to care if the call
+ * failed or not.
+ *
+ * \param[in] cth character representing the location type.
+ * \sa what_thing
+ *
+ * \returns -1 if not found in the list.
+ */
+static gchar*
+what_cthing(const gchar cth)
+{
+  gint i;
+
+  for (i = 0; i < 6; i++)
+    {
+      if (cthings[i] == cth)
+	{
+	  return things[i];
+	}
+    } /* for */
+
+  /* not found */
+
+  return NULL;
+}
+
+static gboolean
+map_coords_validate(SCM s_x, SCM s_y)
+{
+  gint x = scm_to_int(s_x);
+  gint y = scm_to_int(s_y);
+
+  gboolean retval = x >= 0 && y >= 0 &&
+    x < map_get_max_x(map) &&
+    y < map_get_max_y(map);
+
+  SCM b = scm_from_utf8_symbol("map-coords-out-of-range-exception");
+  
+  if(!retval)
+    scm_throw(b, scm_list_2(s_x, s_y));
+  
+  return retval;
+}
+
+static SCM
+api_map_set_loc(SCM s_x, SCM s_y, SCM s_b)
+{
+  gboolean retval = map_coords_validate(s_x, s_y);
+
+  if(retval)
+    retval = map_set_loc(map, scm_to_int(s_x), scm_to_int(s_y), scm_is_true(s_b));
+
+  return SCM_BOOL(retval);
+}
+
+static SCM
+api_map_get_loc(SCM s_x, SCM s_y)
+{
+  gboolean retval = map_coords_validate(s_x, s_y);
+
+  if(retval)
+    retval = map_get_loc(map, scm_to_int(s_x), scm_to_int(s_y));
+
+  return SCM_BOOL(retval);
+}
+
+static SCM
+api_map_remove_thing(SCM s_x, SCM s_y)
+{
+  gboolean retval = map_coords_validate(s_x, s_y);
+
+  if(retval)
+    retval = map_remove_thing(map, scm_to_int(s_x), scm_to_int(s_y));
+
+  return SCM_BOOL(retval);
+}
+
+static SCM
+api_map_place_thing(SCM s_x, SCM s_y, SCM s_th)
+{
+  gchar *str;
+
+  if (scm_symbol_p (s_th) == SCM_BOOL_T) {
+    s_th = scm_symbol_to_string (s_th);
+  }
+  str = scm_to_locale_string (s_th);
+
+  gboolean retval = map_coords_validate(s_x, s_y);
+
+  gint x = scm_to_int(s_x);
+  gint y = scm_to_int(s_y);
+  if(g_strcmp0(str, "wall") != 0 && map_get_loc(map, x, y))
+    map_set_loc(map, x, y, FALSE);
+  else if(g_strcmp0(str, "wall") == 0 && !map_get_loc(map, x, y))
+    map_set_loc(map, x, y, TRUE);
+
+  if(retval && g_strcmp0(str, "space") != 0 && g_strcmp0(str, "wall") != 0)
+    retval = map_place_thing(map, x, y, what_thing(str), EAST, NULL);
+  else if(g_strcmp0(str, "space") == 0 || g_strcmp0(str, "wall") == 0)
+    retval = map_remove_thing(map, x, y);
+
+  return SCM_BOOL(retval);
+}
+
+static SCM
+api_map_get_max_x()
+{
+  return scm_from_int(map_get_max_x(map));
+}
+
+static SCM
+api_map_get_max_y()
+{
+  return scm_from_int(map_get_max_y(map));
+}
+
+static SCM
+api_map_get_loc_thing_string(SCM s_x, SCM s_y)
+{
+  gboolean coords = map_coords_validate(s_x, s_y);
+
+  if(coords)
+    {
+      gchar cth = map_get_loc_thing_char(map, scm_to_int(s_x), scm_to_int(s_y));
+      return scm_from_utf8_string(what_cthing(cth));
+    }
+  else
+    return SCM_BOOL_F;
+}
+
+static void
+api_define_map_procedures (gpointer data)
+{
+  /* Guile has this function set to expect that function-pointers are
+     passed as (void *), which generates warnings because it's actually
+     illegal in C99 (supposedly because there are architectures where
+     `function pointers' and `object pointers' actually are incompatible);
+     So... jump through hoops to out-guile the system....
+  */
+  typedef SCM (*c99_fakeout_guile)(const char *, int, int, int, SCM(*)());
+  c99_fakeout_guile define_gsubr = (c99_fakeout_guile) scm_c_define_gsubr;
+  define_gsubr("map-set-loc", 3, 0, 0, api_map_set_loc);
+  scm_c_export("map-set-loc");
+  define_gsubr("map-get-loc", 2, 0, 0, api_map_get_loc);
+  scm_c_export("map-get-loc");
+  define_gsubr("map-remove-thing", 2, 0, 0, api_map_remove_thing);
+  scm_c_export("map-remove-thing");
+  define_gsubr("map-place-thing", 3, 0, 0, api_map_place_thing);
+  scm_c_export("map-place-thing");
+  define_gsubr("map-get-max-x", 0, 0, 0, api_map_get_max_x);
+  scm_c_export("map-get-max-x");
+  define_gsubr("map-get-max-y", 0, 0, 0, api_map_get_max_y);
+  scm_c_export("map-get-max-y");
+  define_gsubr("map-get-loc-string", 2, 0, 0, api_map_get_loc_thing_string);
+  scm_c_export("map-get-loc-string");
 }

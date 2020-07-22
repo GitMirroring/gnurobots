@@ -79,3 +79,9 @@
 #define COPYRIGHT "Copyright (C) 1998,1999,2000 Jim Hall <jhall@freedos.org>\nCopyright (C) 2008 Bradley Smith <brad@brad-smith.co.uk>"
 
 #endif /* CONFIGS_H */
+
+enum errors
+  {
+   ERROR_MAP_FILENAME_NULL,
+   ERROR_LAST
+  };

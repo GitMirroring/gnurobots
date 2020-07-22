@@ -25,6 +25,7 @@ own.
 * Robot Actions:: API Commands to Control the Robot.
 * Challenge Maps:: Maps to challenge your robot on.
 * Sample Robots:: Robots others have written for you to use as inspiration.
+* Editing Maps:: How to modify and create maps.
 * Function and Variable Indices:: Functions to control the Robot.
 * Concept Index:: Concept index.
 @end menu
@@ -146,6 +147,16 @@ Sets the robot's initial shields to the provided value @var{SHIELDS}.
 
 Sets the robot's initial energy to the provided value @var{ENERGY}.
 
+@item -m
+@item --map-edit
+@cindex -m option
+@cindex --map-edit option
+@cindex option, -m
+@cindex option, --map-edit
+
+Puts the program into map edit mode allowing GUI and Scheme editing of
+the map.
+
 @item -V
 @item --version
 @cindex -V option
@@ -203,7 +214,7 @@ you, there's nothing more you need to do.
 @cindex load map
 @cindex map, load
 
-You can load a new map using the menus (File/Open Map).
+You can load a new map using the menus (Open Map).
 
 @cindex sample maps
 @cindex map, samples
@@ -606,6 +617,92 @@ commands.
 This robot turns in place and zaps whatever it finds.
 
 @end table
+
+@node Editing Maps
+@chapter Editing Maps
+@cindex editing maps
+@cindex maps, edit
+@cindex maps
+
+Maps can be edited in a text editor.  Each location type is
+represented by a character:
+
+@itemize @bullet
+@item
+@samp{ } for spaces
+@item
+@samp{#} for walls
+@item
+@samp{+} for food
+@item
+@samp{$} for prizes
+@item
+@samp{@@} for baddies
+@item
+@samp{R} for robot starting locations
+@end itemize
+
+An easy way to create a map is to take an existing map, save it under
+a different name using @samp{Save Map As} and edit it in a text editor.
+
+@section Map Editing Mode
+@cindex map editing mode
+
+GNU Robots comes with a command line option to enable map editing in
+the GUI and via Scheme functions.
+
+If gnurobots is initiated using the @option{--map-edit} option, it
+will add a toolbar to select location types and let the user use the
+mouse to edit the map.
+
+Once the map has been edited to your liking, you can save it using
+@samp{Save Map As} or @samp{Save Map} in the menu.
+
+Map editing mode also enables several scheme functions which can be
+used to modify the map programmatically.  @footnote{These functions
+are not normally available when not in map editing mode, though the
+user can enable them using @code{(use-modules (gnurobots map))}.}
+
+@deffn Function map-set-loc x y is-wall
+@var{x}, @var{y} are map coordinates (map origin is in the top left
+with positive numbers right and down from there).
+
+@var{is-wall} is @code{#t} for walls; @code{#f} otherwise.
+@end deffn
+
+@deffn Function map-get-loc x y
+@var{x}, @var{y} are map coordinates (map origin is in the top left
+with positive numbers right and down from there).
+
+Returns @code{#t} if the location is a wall; #f otherwise.
+@end deffn
+
+@deffn Function map-remove-thing x y
+@var{x}, @var{y} are map coordinates (map origin is in the top left
+with positive numbers right and down from there).
+
+Things are @samp{baddie}, @samp{robot}, @samp{prize}, @samp{food}.
+
+Returns @code{#t} if the thing in location @var{x}, @var{y} was removed.
+@end deffn
+
+@deffn Function map-place-thing x y TH
+
+@var{x}, @var{y} are map coordinates (map origin is in the top left
+with positive numbers right and down from there).
+
+@var{TH} is a string describing the locations @xref{Things in the Map}
+
+Returns @code{#t} if the thing in location @var{x}, @var{y} was removed.
+@end deffn
+
+@deffn Function map-get-loc-string x y
+
+@var{x}, @var{y} are map coordinates (map origin is in the top left
+with positive numbers right and down from there).
+
+Returns @var{TH}, a string describing the location @xref{Things in the Map}
+@end deffn
 
 @node Function and Variable Indices
 @unnumbered Function and Variable Indices

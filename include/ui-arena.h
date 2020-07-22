@@ -57,7 +57,7 @@ GType ui_arena_get_type(void) G_GNUC_CONST;
 
 /* Constructor */
 
-GtkWidget *ui_arena_new(Map *map);
+GtkWidget *ui_arena_new(Map *map, gboolean map_edit);
 
 /* Methods */
 

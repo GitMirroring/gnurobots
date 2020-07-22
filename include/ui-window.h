@@ -57,7 +57,8 @@ struct _UIWindowClass
  *
  * \returns the status from running the GtkApplication
  */
-gint          ui_window_main(Map *map, GRobot *robot, gint argc, gchar **argv);
+gint          ui_window_main(Map *map, GRobot *robot, gint argc, gchar **argv,
+			     gboolean map_edit);
 /** Returns the GOptionGroup to be used in commandline processing.
  *
  * The GOptionGroup is found by calling gtk_get_option_group.

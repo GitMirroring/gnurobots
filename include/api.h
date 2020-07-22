@@ -25,7 +25,7 @@
  *
  * This is accomplished by generating the SIGUSR1 signal.
  */
-void            api_interrupt   (void);
+void            api_interrupt (void);
 
 /** Initialize the Guile environment in a newly created thread.
  *
@@ -41,6 +41,7 @@ void            api_interrupt   (void);
  *
  * \returns a pointer to the GThread created.
  */
-GThread*        api_init        (gint argc, gchar **argv, gpointer in_robot);
+GThread*        api_init (gint argc, gchar **argv, gpointer in_robot,
+			  gpointer in_map, gboolean map_edit);
 
 #endif /* _API_H */
