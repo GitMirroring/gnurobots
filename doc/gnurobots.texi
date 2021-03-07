@@ -593,7 +593,7 @@ think about how to move and collect items independently.
 This robot uses well thought out logic to explore the map and collect
 prizes.
 
-This is a good map to look at for inspiration on getting really fancy.
+This is a good robot to look at for inspiration on getting really fancy.
 
 @item bot-wander.scm
 This robot can do well on all the challenge maps.  It explores
@@ -604,7 +604,7 @@ explored everythig or it runs out of energy.
 When it completes, this robot prints out a representation of the map
 according to its own exploration.
 
-This is a good map to look at for inspiration on getting really fancy.
+This is a good robot to look at for inspiration on getting really fancy.
 
 @item beep.scm
 Very simple robot that beeps when it finds a prize next to it.
